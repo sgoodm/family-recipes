@@ -58,7 +58,7 @@ Marked **(you)** where only the account owner can do it.
    npx wrangler d1 execute family-recipes --remote --file=seed.sql
    ```
 5. `npx wrangler deploy`. Note the address it prints, or **(you)** attach a custom domain in the dashboard (Workers → family-recipes → Settings → Domains).
-6. **(you)** Zero Trust → set up a team (free plan; Cloudflare may ask for a card even on the free plan). Settings → Authentication → turn on **One-time PIN**.
+6. **(you)** Zero Trust → set up a team (free plan; Cloudflare may ask for a card even on the free plan). Then Integrations → Identity providers → **Add new identity provider** → **One-time PIN** (new teams don't get it automatically).
 7. **(you)** Access → Applications → **Self-hosted** app for the site's address, path empty (the whole site). Policy: **Allow**, selector **Everyone** (the site's own family list decides who gets in; Access only proves the email). Copy the **Application Audience (AUD) tag**.
 8. **(you)** A second **Self-hosted** app on the same address with three paths, `mcp`, `oauth` and `.well-known`, and a **Bypass**, **Everyone** policy. Claude must reach these without the emailed code; they are protected by the connector's own tokens.
 9. Fill in `SITE_URL`, `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD` and `ADMIN_EMAILS` in `wrangler.jsonc`, then `npx wrangler deploy` again.
