@@ -1,0 +1,29 @@
+{
+  "name": "family-recipes",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": {
+    "directory": "site",
+    "binding": "ASSETS",
+    // Every request goes through the Worker first, so nothing is served without a sign-in.
+    "run_worker_first": true
+  },
+  "vars": {
+    // The site's address, with no trailing slash, like https://recipes.example.net
+    "SITE_URL": "https://REPLACE-ME",
+    // Your Access team domain, like https://yourfamily.cloudflareaccess.com
+    "ACCESS_TEAM_DOMAIN": "https://REPLACE-ME.cloudflareaccess.com",
+    // The Application Audience (AUD) tag of the Access application for the site
+    "ACCESS_AUD": "REPLACE-ME",
+    // Comma-separated emails that are always admins (they can manage the family list)
+    "ADMIN_EMAILS": "REPLACE-ME@example.com"
+  },
+  "d1_databases": [
+    { "binding": "DB", "database_name": "family-recipes", "database_id": "REPLACE-ME" }
+  ],
+  "kv_namespaces": [
+    // Sign-in records for connected Claudes. Tokens are stored only as hashes.
+    { "binding": "OAUTH_KV", "id": "REPLACE-ME" }
+  ]
+}

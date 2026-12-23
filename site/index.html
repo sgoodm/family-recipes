@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Family recipe book</title>
+<meta name="claude:search" content="A private family recipe book shared by several households. Browse recipes by book and category, search by name or ingredient, open a recipe card with ingredients and steps, and connect their own Claude to add recipes. Looks like a bold red cookbook cover over a searchable card grid.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Figtree:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-in">
+    <a class="brand" href="#">Family recipe book</a>
+    <nav class="top-nav">
+      <a href="#connect" class="btn btn-light" id="nav-add">Add recipes with Claude</a>
+      <a href="#people" class="btn btn-ghost" id="nav-people" hidden>Family list</a>
+      <span class="who" id="who"></span>
+    </nav>
+  </div>
+  <div class="wrap hero">
+    <h1 id="count-line">Every recipe the family cooks, in one place</h1>
+    <label class="search">
+      <span class="sr">Search recipes</span>
+      <input id="q" type="search" placeholder="Search by name or ingredient, like “lentil” or “ginger”" autocomplete="off">
+    </label>
+    <div class="books" id="books" role="tablist" aria-label="Books"></div>
+  </div>
+</header>
+
+<div class="banner" id="preview-banner" hidden>
+  <div class="wrap">Preview. On the real site everyone signs in with an emailed code, and each person’s Claude adds recipes through the Family recipes connector.</div>
+</div>
+
+<main class="wrap" id="main">
+  <section id="view-list">
+    <div class="filters">
+      <div class="chips" id="cats"></div>
+      <div class="toggles">
+        <label class="tog"><input type="checkbox" id="f-gluten"> No gluten</label>
+        <label class="tog"><input type="checkbox" id="f-dairy"> No dairy</label>
+        <select id="sort" aria-label="Sort">
+          <option value="book">Book order</option>
+          <option value="name">A to Z</option>
+          <option value="new">Newest first</option>
+          <option value="quick">Quickest first</option>
+        </select>
+      </div>
+    </div>
+    <p class="result-line" id="result-line"></p>
+    <div class="grid" id="grid"></div>
+    <div class="more"><button class="btn" id="more" hidden>Show more</button></div>
+  </section>
+
+  <section id="view-recipe" hidden></section>
+
+  <section id="view-connect" hidden>
+    <h2>Add recipes with Claude</h2>
+    <p class="lede">Recipes go into the book through your own Claude. Connect it once, then just ask, like <i>“Save this recipe to the family book”</i> with a photo of a recipe card, a link or pasted text. Claude formats it, checks for duplicates, saves it and gives you the link.</p>
+    <ol class="how">
+      <li><b>Open Claude’s connector settings.</b> In Claude, go to Settings → Connectors → <i>Add custom connector</i>.</li>
+      <li><b>Name it “Family recipes” and paste this address:</b>
+        <span class="copyrow"><code id="mcp-url"></code><button class="btn" id="copy-url" type="button">Copy</button></span></li>
+      <li><b>Connect.</b> You’ll sign in with the code emailed to you, then press <i>Connect</i>. That’s it.</li>
+    </ol>
+    <h3>What to ask</h3>
+    <ul class="asks">
+      <li>“Save this recipe to the family book.” (with a photo, link or pasted recipe)</li>
+      <li>“What family recipes use butternut squash?”</li>
+      <li>“Find a gluten-free chicken dinner under 45 minutes from the family book.”</li>
+      <li>“Add a note to Mike’s beef stew that it’s better the next day.”</li>
+      <li>“Copy the split pea soup from the family book into our meal plan.”</li>
+    </ul>
+    <p class="hint">Your Claude acts as you, so the book shows who added or changed each recipe. Every change keeps the earlier version.</p>
+  </section>
+
+  <section id="view-people" hidden>
+    <h2>Family list</h2>
+    <p class="lede">Only people on this list can open the site or connect a Claude. Taking someone off signs out their Claude right away.</p>
+    <form id="p-form" class="pform">
+      <label class="f">Email<input id="p-email" type="email" required autocomplete="off"></label>
+      <label class="f">Name<input id="p-name" placeholder="Kathy"></label>
+      <label class="f">Household<input id="p-household" placeholder="Seth + Kathy"></label>
+      <label class="f">Their book<input id="p-book" list="book-list" placeholder="Book their Claude adds to"></label>
+      <datalist id="book-list"></datalist>
+      <label class="tog"><input type="checkbox" id="p-admin"> Admin</label>
+      <button class="btn btn-main" type="submit">Add to the list</button>
+      <span class="err" id="p-err"></span>
+    </form>
+    <table class="keys stack">
+      <thead><tr><th>Name</th><th>Email</th><th>Household</th><th>Book</th><th>Claudes</th><th></th></tr></thead>
+      <tbody id="p-rows"></tbody>
+    </table>
+  </section>
+</main>
+
+<footer class="foot"><div class="wrap" id="foot">Private to invited family members.</div></footer>
+
+<script src="app.js"></script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('#p-form input').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>

@@ -1,0 +1,19 @@
+{
+  "name": "family-recipe-book",
+  "private": true,
+  "type": "module",
+  "description": "Private family recipe book: a Cloudflare Worker with a website, D1 database and a Claude connector.",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "seed": "python3 scripts/make_seed.py data/recipes.json seed.sql"
+  },
+  "dependencies": {
+    "@cloudflare/workers-oauth-provider": "^1.5.0",
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "wrangler": "^4.177.0"
+  }
+}
