@@ -8,6 +8,7 @@ import { mcpHandler } from './mcp.js';
 import { handleAuthorize } from './authorize.js';
 import { handleApi } from './api.js';
 import { accessEmail } from './access.js';
+import { ensureReady } from './setup.js';
 
 const site = {
   async fetch(request, env) {
@@ -40,7 +41,8 @@ function getProvider(env) {
 }
 
 export default {
-  fetch(request, env, ctx) {
+  async fetch(request, env, ctx) {
+    await ensureReady(env);
     return getProvider(env).fetch(request, env, ctx);
   },
 };

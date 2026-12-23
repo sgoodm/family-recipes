@@ -44,36 +44,28 @@ The connector also gives Claude instructions on formatting: keep amounts and ste
 
 Marked **(you)** where only the account owner can do it.
 
+Nothing needs to run on your own computer. On its first request the Worker creates its tables and, only if the recipe table is empty, loads the 506 starting recipes from `data/recipes.json`. It never reloads them over later edits.
+
 1. **(you)** Cloudflare account and this GitHub repo (done).
-2. `npm install`, then `npx wrangler login`.
-3. Create the storage, and paste each printed id into `wrangler.jsonc`:
-   ```
-   npx wrangler d1 create family-recipes
-   npx wrangler kv namespace create OAUTH_KV
-   ```
-4. Load the recipes:
-   ```
-   npx wrangler d1 execute family-recipes --remote --file=schema.sql
-   npm run seed
-   npx wrangler d1 execute family-recipes --remote --file=seed.sql
-   ```
-5. `npx wrangler deploy`. Note the address it prints, or **(you)** attach a custom domain in the dashboard (Workers → family-recipes → Settings → Domains).
+2. **(you)** Storage → D1 → **Create database**, named `family-recipes`. Storage → KV → **Create namespace**, named `OAUTH_KV`. Put both ids in `wrangler.jsonc` (or send them to Claude to commit).
+3. **(you)** Workers & Pages → **Create** → **Import a repository** → connect GitHub and pick `sgoodm/family-recipes`. Keep the project name `family-recipes` (it must match `name` in `wrangler.jsonc`). Leave the build command empty and the deploy command `npx wrangler deploy`. **Deploy**. Every later push to `main` redeploys.
+4. Note the address it gets (`family-recipes.<you>.workers.dev`), or **(you)** attach a custom domain under the Worker's Settings → Domains & Routes.
+5. Opening the site once creates the tables and loads the recipes (it will say to sign in until Access is set up; that's fine).
+
 6. **(you)** Zero Trust → set up a team (free plan; Cloudflare may ask for a card even on the free plan). Then Integrations → Identity providers → **Add new identity provider** → **One-time PIN** (new teams don't get it automatically).
 7. **(you)** Access → Applications → **Self-hosted** app for the site's address, path empty (the whole site). Policy: **Allow**, selector **Everyone** (the site's own family list decides who gets in; Access only proves the email). Copy the **Application Audience (AUD) tag**.
 8. **(you)** A second **Self-hosted** app on the same address with three paths, `mcp`, `oauth` and `.well-known`, and a **Bypass**, **Everyone** policy. Claude must reach these without the emailed code; they are protected by the connector's own tokens.
-9. Fill in `SITE_URL`, `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD` and `ADMIN_EMAILS` in `wrangler.jsonc`, then `npx wrangler deploy` again.
+9. Fill in `SITE_URL`, `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD` and `ADMIN_EMAILS` in `wrangler.jsonc` and push; the site redeploys.
 10. Sign in to the site, open **Family list**, and add everyone, with each person's household and the book their Claude should add to.
 11. Each person opens **Add recipes with Claude** on the site and follows the three steps there.
 
-Optional: connect the GitHub repo in the Cloudflare dashboard (Workers → family-recipes → Settings → Builds) so every push redeploys.
+From a terminal instead: `npm install`, `npx wrangler login`, `npx wrangler d1 create family-recipes`, `npx wrangler kv namespace create OAUTH_KV`, then `npx wrangler deploy`.
 
 ## Local testing
 
 ```
 printf 'DEV_USER_EMAIL="you@example.com"\nADMIN_EMAILS="you@example.com"\nSITE_URL="http://localhost:8787"\n' > .dev.vars
-npx wrangler d1 execute family-recipes --local --file=schema.sql
-npm run seed && npx wrangler d1 execute family-recipes --local --file=seed.sql
-npx wrangler dev
+npx wrangler dev        # creates and fills the local database on the first request
 ```
 `DEV_USER_EMAIL` skips the emailed code only on `localhost`. Never set it in Cloudflare.
 
