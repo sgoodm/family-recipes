@@ -17,7 +17,7 @@
     // Your Access team domain, like https://yourfamily.cloudflareaccess.com
     "ACCESS_TEAM_DOMAIN": "https://lively-rain-047d.cloudflareaccess.com",
     // The Application Audience (AUD) tag of the Access application for the site
-    "ACCESS_AUD": "REPLACE-ME",
+    "ACCESS_AUD": "7bc26fcfff5b1d37a01ddfe6b7b00863a4fa06cc966df355186b0b8c8517d5b2",
     // Comma-separated emails that are always admins (they can manage the family list)
     "ADMIN_EMAILS": "sgoodman@aiddata.wm.edu"
   },
