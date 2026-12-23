@@ -13,13 +13,13 @@
   },
   "vars": {
     // The site's address, with no trailing slash, like https://recipes.example.net
-    "SITE_URL": "https://REPLACE-ME",
+    "SITE_URL": "https://family-recipes.personal-569.workers.dev",
     // Your Access team domain, like https://yourfamily.cloudflareaccess.com
     "ACCESS_TEAM_DOMAIN": "https://lively-rain-047d.cloudflareaccess.com",
     // The Application Audience (AUD) tag of the Access application for the site
     "ACCESS_AUD": "REPLACE-ME",
     // Comma-separated emails that are always admins (they can manage the family list)
-    "ADMIN_EMAILS": "REPLACE-ME@example.com"
+    "ADMIN_EMAILS": "sgoodman@aiddata.wm.edu"
   },
   "d1_databases": [
     { "binding": "DB", "database_name": "family-recipes", "database_id": "7af9064a-0198-4ddc-ba9e-d7357198c744" }
