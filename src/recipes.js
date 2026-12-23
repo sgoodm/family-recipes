@@ -59,6 +59,20 @@ export async function searchRecipes(db, { query = '', book = '', category = '', 
   return { total: hits.length, recipes: hits.slice(0, Math.min(Math.max(limit, 1), 100)) };
 }
 
+// Every book, with how many recipes it holds (0 for a new book).
+export async function listBooks(db) {
+  const { results } = await db.prepare(`SELECT b.name, COUNT(r.id) AS count FROM books b
+      LEFT JOIN recipes r ON r.book = b.name AND r.deleted = 0 GROUP BY b.name ORDER BY b.rowid`).all();
+  return results;
+}
+
+export async function addBook(db, name) {
+  name = str(name, 80);
+  if (!name) throw new Error('Name the book.');
+  await db.prepare('INSERT OR IGNORE INTO books (name) VALUES (?)').bind(name).run();
+  return { name };
+}
+
 export async function catalogue(db) {
   const { results } = await db.prepare('SELECT book, category, COUNT(*) AS n FROM recipes WHERE deleted = 0 GROUP BY book, category ORDER BY book, category').all();
   return results;
@@ -81,8 +95,11 @@ export async function addRecipe(db, input, member) {
   r.added ||= new Date().toISOString().slice(0, 10);
   let id = slug(r.name), n = 2;
   while (await db.prepare('SELECT 1 FROM recipes WHERE id = ?').bind(id).first()) id = slug(r.name) + '-' + n++;
-  await db.prepare('INSERT INTO recipes (id, book, category, name, data, added_by) VALUES (?, ?, ?, ?, ?, ?)')
-    .bind(id, r.book, r.category, r.name, JSON.stringify(r), member.name).run();
+  await db.batch([
+    db.prepare('INSERT INTO recipes (id, book, category, name, data, added_by) VALUES (?, ?, ?, ?, ?, ?)')
+      .bind(id, r.book, r.category, r.name, JSON.stringify(r), member.name),
+    db.prepare('INSERT OR IGNORE INTO books (name) VALUES (?)').bind(r.book),
+  ]);
   return { ...r, id, addedBy: member.name };
 }
 
@@ -94,6 +111,7 @@ export async function updateRecipe(db, id, changes, member) {
     db.prepare('INSERT INTO recipe_versions (recipe_id, data, edited_by) VALUES (?, ?, ?)').bind(row.id, row.data, member.name),
     db.prepare("UPDATE recipes SET book = ?, category = ?, name = ?, data = ?, updated_at = datetime('now') WHERE id = ?")
       .bind(merged.book, merged.category, merged.name, JSON.stringify(merged), row.id),
+    db.prepare('INSERT OR IGNORE INTO books (name) VALUES (?)').bind(merged.book),
   ]);
   return { ...merged, id: row.id, addedBy: row.added_by };
 }

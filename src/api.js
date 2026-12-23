@@ -1,7 +1,7 @@
 // The website's API, for signed-in family members. Read-only for recipes:
 // recipes are added and changed through each person's Claude.
 import { accessEmail } from './access.js';
-import { getMember, allRecipes, getRecipe, listMembers, saveMember, removeMember } from './recipes.js';
+import { getMember, allRecipes, getRecipe, listMembers, saveMember, removeMember, listBooks, addBook } from './recipes.js';
 
 const json = (body, status = 200) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
 
@@ -30,6 +30,11 @@ export async function handleApi(request, env) {
 
   if (path === '/api/me' && m === 'GET') return json({ ...me, site: env.SITE_URL || url.origin });
   if (path === '/api/recipes' && m === 'GET') return json(await allRecipes(env.DB));
+  if (path === '/api/books' && m === 'GET') return json(await listBooks(env.DB));
+  if (path === '/api/books' && m === 'POST') {
+    if (!me.admin) return json({ error: 'Only an admin can add a book' }, 403);
+    try { return json(await addBook(env.DB, (await request.json()).name), 201); } catch (e) { return json({ error: e.message }, 400); }
+  }
   const rid = path.match(/^\/api\/recipes\/([^/]+)$/);
   if (rid && m === 'GET') {
     const r = await getRecipe(env.DB, decodeURIComponent(rid[1]));

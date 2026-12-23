@@ -78,6 +78,14 @@
   <section id="view-people" hidden>
     <h2>Family list</h2>
     <p class="lede">Only people on this list can open the site or connect a Claude. Taking someone off signs out their Claude right away.</p>
+    <h3 class="sub">Books</h3>
+    <p>Each household or relative has a book their Claude adds to: <span id="b-current"></span></p>
+    <form id="b-form" class="pform">
+      <label class="f">New book<input id="b-name" placeholder="Grandma’s cards" autocomplete="off"></label>
+      <button class="btn" type="submit">Add the book</button>
+      <span class="err" id="b-err"></span>
+    </form>
+    <h3 class="sub">People</h3>
     <form id="p-form" class="pform">
       <label class="f">Email<input id="p-email" type="email" required autocomplete="off"></label>
       <label class="f">Name<input id="p-name" placeholder="Kathy"></label>

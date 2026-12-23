@@ -4,7 +4,7 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import { z } from 'zod';
-import { getMember, searchRecipes, getRecipe, catalogue, similarNames, addRecipe, updateRecipe } from './recipes.js';
+import { getMember, searchRecipes, getRecipe, catalogue, listBooks, similarNames, addRecipe, updateRecipe } from './recipes.js';
 
 const INSTRUCTIONS = `This is a private family recipe book shared by several households. Use it whenever the person asks about family recipes, wants ideas for meals, or wants to save a recipe for the family.
 
@@ -75,13 +75,14 @@ function buildServer(env, member) {
     inputSchema: {},
     annotations: { readOnlyHint: true },
   }, async () => {
-    const rows = await catalogue(db);
+    const [rows, books] = await Promise.all([catalogue(db), listBooks(db)]);
     const out = [`Signed in as ${member.name}${member.household ? ' (' + member.household + ')' : ''}. New recipes go in: ${member.book || '(no default book set; ask which book)'}.`, ''];
-    let book = '';
-    for (const r of rows) {
-      if (r.book !== book) { book = r.book; out.push(`${book}:`); }
-      out.push(`  - ${r.category} (${r.n})`);
+    for (const b of books) {
+      out.push(`${b.name}:${b.count ? '' : ' (no recipes yet)'}`);
+      for (const r of rows.filter((x) => x.book === b.name)) out.push(`  - ${r.category} (${r.n})`);
     }
+    const cats = [...new Set(rows.map((r) => r.category))].sort();
+    out.push('', `Categories in use: ${cats.join('; ')}.`);
     return ok(out.join('\n'));
   });
 

@@ -31,3 +31,9 @@ CREATE TABLE IF NOT EXISTS members (
   active     INTEGER NOT NULL DEFAULT 1,
   added_at   TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+-- Books can exist before they have any recipes (one per household or relative).
+CREATE TABLE IF NOT EXISTS books (
+  name       TEXT PRIMARY KEY,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);

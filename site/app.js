@@ -8,7 +8,7 @@
   const PAGE = 60;
   const LS = 'family-recipes-preview';
 
-  const state = { live: false, me: null, recipes: [], book: '', cat: '', shown: PAGE, listY: 0 };
+  const state = { live: false, me: null, recipes: [], bookList: [], book: '', cat: '', shown: PAGE, listY: 0 };
 
   // ---------- data ----------
   const local = {
@@ -30,6 +30,14 @@
       try { state.me = await getJSON('api/me'); state.live = true; } catch { state.live = false; }
     },
     load: () => getJSON(state.live ? 'api/recipes' : 'data/recipes.json'),
+    async books() {
+      if (state.live) return (await getJSON('api/books')).map((b) => b.name);
+      return [...new Set([...(await getJSON('data/books.json').catch(() => [])), ...local.read().books || []])];
+    },
+    async addBook(name) {
+      if (state.live) return getJSON('api/books', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name }) });
+      const d = local.read(); d.books = [...(d.books || []), name]; local.write(d);
+    },
     async people() {
       if (state.live) return getJSON('api/members');
       return local.read().people;
@@ -51,7 +59,7 @@
 
   // ---------- helpers ----------
   const mins = (m) => { m = Number(m); if (!m) return ''; return m < 60 ? m + ' min' : Math.floor(m / 60) + ' hr' + (m % 60 ? ' ' + (m % 60) + ' min' : ''); };
-  const books = () => [...new Set(state.recipes.map((r) => r.book))];
+  const books = () => [...new Set([...state.bookList, ...state.recipes.map((r) => r.book)])];
   const haystack = (r) => (r._h ||= [r.name, r.source, r.category, ...r.ingredients.map((i) => i.name)].join(' ').toLowerCase());
   const siteUrl = () => (state.live ? (state.me.site || location.origin) : 'https://recipes.your-family-address.net').replace(/\/$/, '');
 
@@ -100,7 +108,10 @@
     renderCats();
     const list = filtered();
     $('result-line').textContent = list.length === 1 ? '1 recipe' : list.length + ' recipes';
-    $('grid').innerHTML = list.slice(0, state.shown).map(card).join('') || '<p>No recipes match. Try fewer words, or <a href="#connect">ask your Claude to add it</a>.</p>';
+    const emptyBook = state.book && !state.recipes.some((r) => r.book === state.book);
+    $('grid').innerHTML = list.slice(0, state.shown).map(card).join('') || (emptyBook
+      ? `<p>No recipes in ${esc(state.book)} yet. <a href="#connect">Connect your Claude</a> and ask it to save one here.</p>`
+      : '<p>No recipes match. Try fewer words, or <a href="#connect">ask your Claude to add it</a>.</p>');
     $('more').hidden = list.length <= state.shown;
   }
 
@@ -152,6 +163,7 @@
   // ---------- family list ----------
   async function renderPeople() {
     $('book-list').innerHTML = books().map((b) => `<option value="${esc(b)}">`).join('');
+    $('b-current').textContent = books().join(' · ');
     let rows = [];
     try { rows = await api.people(); } catch (e) { $('p-err').textContent = e.message; }
     $('p-rows').innerHTML = rows.map((p) => `<tr>
@@ -168,6 +180,13 @@
       $('p-form').reset();
       renderPeople();
     } catch (err) { $('p-err').textContent = err.message; }
+  });
+  $('b-form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const name = $('b-name').value.trim();
+    if (!name) return;
+    try { await api.addBook(name); state.bookList = await api.books(); $('b-form').reset(); renderBooks(); renderPeople(); }
+    catch (err) { $('b-err').textContent = err.message; }
   });
   $('p-rows').addEventListener('click', async (e) => {
     const b = e.target.closest('[data-remove]');
@@ -207,7 +226,7 @@
     $('nav-people').hidden = state.live && !state.me?.admin;
     $('who').textContent = state.live ? 'Signed in as ' + (state.me.name || state.me.email) : '';
     try {
-      state.recipes = await api.load();
+      [state.recipes, state.bookList] = await Promise.all([api.load(), api.books().catch(() => [])]);
       $('count-line').textContent = state.recipes.length + ' family recipes, one place to find them';
     } catch {
       $('grid').innerHTML = '<p class="err">Couldn’t load the recipes. Try reloading.</p>';
