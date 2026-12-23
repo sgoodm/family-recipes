@@ -26,6 +26,6 @@
   ],
   "kv_namespaces": [
     // Sign-in records for connected Claudes. Tokens are stored only as hashes.
-    { "binding": "OAUTH_KV", "id": "REPLACE-ME" }
+    { "binding": "OAUTH_KV", "id": "6cf82758cee944e6bf3737a8629fa274" }
   ]
 }
