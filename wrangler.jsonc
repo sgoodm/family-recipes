@@ -22,7 +22,7 @@
     "ADMIN_EMAILS": "REPLACE-ME@example.com"
   },
   "d1_databases": [
-    { "binding": "DB", "database_name": "family-recipes", "database_id": "REPLACE-ME" }
+    { "binding": "DB", "database_name": "family-recipes", "database_id": "7af9064a-0198-4ddc-ba9e-d7357198c744" }
   ],
   "kv_namespaces": [
     // Sign-in records for connected Claudes. Tokens are stored only as hashes.
