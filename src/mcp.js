@@ -4,7 +4,7 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import { z } from 'zod';
-import { getMember, searchRecipes, getRecipe, catalogue, listBooks, similarNames, addRecipe, updateRecipe } from './recipes.js';
+import { getMember, searchRecipes, getRecipe, catalogue, listBooks, similarNames, addRecipe, updateRecipe, ratingSummary, rateRecipe, addNote, activity, listMenus, getMenu, saveMenu, deleteMenu } from './recipes.js';
 
 const INSTRUCTIONS = `This is a private family recipe book shared by several households. Use it whenever the person asks about family recipes, wants ideas for meals, or wants to save a recipe for the family.
 
@@ -12,7 +12,11 @@ Reading: call search_recipes (by words, book, category, time, or without gluten/
 
 Adding: when the person gives you a recipe (pasted text, a photo of a card, a web page, a video you've read), format it with the fields add_recipe describes and call add_recipe. Keep amounts and steps as the source gives them; don't invent or "fix" quantities. Put anything unclear or missing in "gaps" and handwritten or personal remarks in "notes". Show the person what you saved, with its link.
 
-Changing: use update_recipe with only the fields that change. Every change keeps the previous version.`;
+Changing: use update_recipe with only the fields that change, and always say why in "reason", naming who suggested it when that isn't the person you're talking to (like "Mike says 150 g, not 135"). The site shows who made each change, when, and what changed, and keeps the previous version.
+
+Notes and ratings: a comment that doesn't change the recipe itself ("doubled it for the party, worked great") goes in add_note. When the person tells you how a recipe turned out, offer to rate it for them with rate_recipe (1 to 5 stars, their own rating). A recipe nobody has rated yet shows as untested, so mention that when suggesting it.
+
+Menus: collections for an occasion, like "Christmas dinner" or "Mike's visit, Dec 19 to 28", kept apart from the books. Build them with save_menu from recipes already in the book (find ids with search_recipes), laid out by day and meal when that helps; anything not in the book (store-bought rolls, takeout night) goes in as a plain text item. Show the person the menu's link.`;
 
 const ingredient = z.object({
   amount: z.string().optional().describe('Exactly as written, like "1 1/2 cups" or "2 (15 oz) cans". Empty for "salt to taste"-style lines.'),
@@ -40,9 +44,10 @@ const ok = (text) => ({ content: [{ type: 'text', text }] });
 const fail = (text) => ({ content: [{ type: 'text', text }], isError: true });
 
 const mins = (m) => (m ? (m < 60 ? `${m} min` : `${Math.floor(m / 60)} hr${m % 60 ? ' ' + (m % 60) + ' min' : ''}`) : '');
-const line = (r) => `- ${r.name} [id: ${r.id}] (${[r.book, r.category, mins(r.total), r.serves && 'serves ' + r.serves, r.contains?.length && 'contains ' + r.contains.join(', ')].filter(Boolean).join('; ')})`;
+const stars = (q) => (q?.n ? `${q.avg} stars from ${q.n} ${q.n === 1 ? 'person' : 'people'}` : 'untested');
+const line = (r, q) => `- ${r.name} [id: ${r.id}] (${[r.book, r.category, mins(r.total), r.serves && 'serves ' + r.serves, r.contains?.length && 'contains ' + r.contains.join(', '), stars(q)].filter(Boolean).join('; ')})`;
 
-function card(r, site) {
+function card(r, site, act) {
   let g = '';
   const ings = r.ingredients.map((i) => {
     const head = i.group && i.group !== g ? `\n${(g = i.group)}:\n` : '';
@@ -60,6 +65,9 @@ function card(r, site) {
     '', '## Steps', ...r.method.map((s, n) => `${n + 1}. ${s}`),
     r.notes?.length ? '\n## Notes\n' + r.notes.map((x) => '- ' + x).join('\n') : '',
     r.gaps?.length ? '\n## Gaps in the original\n' + r.gaps.map((x) => '- ' + x).join('\n') : '',
+    '', '## Family ratings', act.ratings.length ? act.ratings.map((x) => `- ${x.name}: ${x.stars} of 5 (${x.at.slice(0, 10)})`).join('\n') : 'Untested: nobody has rated it yet.',
+    act.notes.length ? '\n## Family notes (newest first)\n' + act.notes.slice(0, 20).map((x) => `- ${x.name}, ${x.at.slice(0, 10)}: ${x.text}`).join('\n') : '',
+    act.changes.length ? '\n## Recent changes\n' + act.changes.slice(0, 5).map((x) => `- ${x.at.slice(0, 10)} ${x.name} ${x.kind}${x.reason ? ' (' + x.reason + ')' : ''}${x.details.length ? ': ' + x.details.join('; ') : ''}`).join('\n') : '',
     '', '```json', JSON.stringify(r), '```',
   ].join('\n').replace(/\n{3,}/g, '\n\n');
 }
@@ -99,19 +107,21 @@ function buildServer(env, member) {
     },
     annotations: { readOnlyHint: true },
   }, async (a) => {
-    const { total, recipes } = await searchRecipes(db, { query: a.query, book: a.book, category: a.category, without: a.without || [], maxMinutes: a.max_minutes, limit: a.limit || 25 });
+    const [{ total, recipes }, ratings] = await Promise.all([
+      searchRecipes(db, { query: a.query, book: a.book, category: a.category, without: a.without || [], maxMinutes: a.max_minutes, limit: a.limit || 25 }),
+      ratingSummary(db, member.email)]);
     if (!total) return ok('No recipes match. Try fewer or different words, or list_books_and_categories to see what is there.');
-    return ok(`${total} match${total === 1 ? '' : 'es'}${total > recipes.length ? `, showing ${recipes.length}` : ''}:\n` + recipes.map(line).join('\n'));
+    return ok(`${total} match${total === 1 ? '' : 'es'}${total > recipes.length ? `, showing ${recipes.length}` : ''}:\n` + recipes.map((r) => line(r, ratings.get(r.id))).join('\n'));
   });
 
   server.registerTool('get_recipe', {
     title: 'Get a recipe',
-    description: 'The full recipe card by id: ingredients, steps, notes, gaps, source, a link to it on the family site, and the same recipe as JSON.',
+    description: "The full recipe card by id: ingredients, steps, notes, gaps, source, each family member's rating, family notes, recent changes, a link to it on the family site, and the recipe as JSON.",
     inputSchema: { id: z.string() },
     annotations: { readOnlyHint: true },
   }, async ({ id }) => {
     const r = await getRecipe(db, id);
-    return r ? ok(card(r, site)) : fail(`No recipe with id "${id}". Use search_recipes to find it.`);
+    return r ? ok(card(r, site, await activity(db, id, member.email))) : fail(`No recipe with id "${id}". Use search_recipes to find it.`);
   });
 
   server.registerTool('add_recipe', {
@@ -134,16 +144,105 @@ function buildServer(env, member) {
 
   server.registerTool('update_recipe', {
     title: 'Change a recipe',
-    description: 'Change an existing recipe. Send only the fields that change; a list field (ingredients, method, notes, gaps, contains) replaces the whole list, so send the full new list. The previous version is kept.',
-    inputSchema: { id: z.string(), ...Object.fromEntries(Object.entries(recipeFields).map(([k, v]) => [k, v.optional()])) },
+    description: 'Change an existing recipe. Send only the fields that change; a list field (ingredients, method, notes, gaps, contains) replaces the whole list, so send the full new list. Say why in "reason". The site records who changed it, when and what changed, and keeps the previous version.',
+    inputSchema: {
+      id: z.string(),
+      reason: z.string().describe('Why, in a short sentence, naming who suggested it if that is not the person you are talking to. Like "Mike says 150 g of flour, not 135" or "fixed a typo in step 3".'),
+      ...Object.fromEntries(Object.entries(recipeFields).map(([k, v]) => [k, v.optional()])),
+    },
     annotations: { readOnlyHint: false, destructiveHint: false },
-  }, async ({ id, ...changes }) => {
+  }, async ({ id, reason, ...changes }) => {
     for (const k of Object.keys(changes)) if (changes[k] === undefined) delete changes[k];
     if (!Object.keys(changes).length) return fail('Nothing to change was sent.');
     try {
-      const r = await updateRecipe(db, id, changes, member);
-      return ok(`Updated "${r.name}" (${Object.keys(changes).join(', ')}).\nLink: ${site}/#r-${r.id}`);
+      const r = await updateRecipe(db, id, changes, member, reason);
+      return ok(`Updated "${r.name}". Recorded as changed by ${member.name}${reason ? ' (' + reason + ')' : ''}:\n${r.details.map((d) => '- ' + d).join('\n')}\nLink: ${site}/#r-${r.id}`);
     } catch (e) { return fail('Not changed: ' + e.message); }
+  });
+
+  server.registerTool('add_note', {
+    title: 'Add a note to a recipe',
+    description: 'Leave a family note on a recipe, signed with this person\'s name and the date: how it went, a tip, a swap someone tried. For a correction to the recipe itself, use update_recipe instead.',
+    inputSchema: { id: z.string(), text: z.string().describe('The note, in the person\'s words. If it came from someone else, say so, like "Mike: better the next day".') },
+    annotations: { readOnlyHint: false, destructiveHint: false },
+  }, async ({ id, text }) => {
+    try {
+      await addNote(db, id, text, member);
+      return ok(`Note added to ${id} as ${member.name}.\nLink: ${site}/#r-${id}`);
+    } catch (e) { return fail('Not added: ' + e.message); }
+  });
+
+  server.registerTool('rate_recipe', {
+    title: 'Rate a recipe',
+    description: "Set this person's own rating of a recipe, 1 to 5 stars (0 clears it). Only when the person says how it turned out or asks to rate it. Recipes nobody has rated show as untested.",
+    inputSchema: { id: z.string(), stars: z.number().int().min(0).max(5) },
+    annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: true },
+  }, async ({ id, stars }) => {
+    try {
+      const r = await rateRecipe(db, id, stars, member);
+      return ok(r.stars ? `Rated ${id} ${r.stars} of 5 for ${member.name}.` : `Cleared ${member.name}'s rating of ${id}.`);
+    } catch (e) { return fail('Not rated: ' + e.message); }
+  });
+
+  const menuText = (m) => [
+    `# ${m.name}`, `id: ${m.id} · made by ${m.createdBy}${m.updatedBy !== m.createdBy ? `, last changed by ${m.updatedBy}` : ''} · ${m.updatedAt.slice(0, 10)}`,
+    m.description, `Link: ${site}/#m-${m.id}`, '',
+    ...m.items.map((i) => `- ${[i.day, i.meal].filter(Boolean).join(', ')}${i.day || i.meal ? ': ' : ''}${i.recipeId ? `${i.recipeName || '(recipe no longer in the book)'} [id: ${i.recipeId}]` : i.text}${i.note ? ` (${i.note})` : ''}`),
+  ].filter((x) => x !== '').join('\n');
+
+  server.registerTool('list_menus', {
+    title: 'List menus',
+    description: 'Every family menu (Christmas dinner, a visit, a party) with its id, who made it and how many items it has.',
+    inputSchema: {},
+    annotations: { readOnlyHint: true },
+  }, async () => {
+    const list = await listMenus(db);
+    return ok(list.length ? list.map((m) => `- ${m.name} [id: ${m.id}] (${m.items} items; by ${m.createdBy}; changed ${m.updatedAt.slice(0, 10)})`).join('\n') : 'No menus yet. Make one with save_menu.');
+  });
+
+  server.registerTool('get_menu', {
+    title: 'Get a menu',
+    description: 'One menu with every item in order, by day and meal, with recipe ids.',
+    inputSchema: { id: z.string() },
+    annotations: { readOnlyHint: true },
+  }, async ({ id }) => {
+    const m = await getMenu(db, id);
+    return m ? ok(menuText(m)) : fail(`No menu with id "${id}". Use list_menus.`);
+  });
+
+  server.registerTool('save_menu', {
+    title: 'Create or change a menu',
+    description: 'Create a menu (leave out id) or change one (give its id). "items" replaces the whole list, in order, so send the full list when changing it; leave items out to change only the name or description.',
+    inputSchema: {
+      id: z.string().optional().describe('An existing menu id, to change it. Leave out to create a new menu.'),
+      name: z.string().optional().describe('Like "Christmas dinner 2026" or "Mike\'s visit, Dec 19 to 28". Needed for a new menu.'),
+      description: z.string().optional().describe('A line about the occasion: who is coming, dietary needs.'),
+      items: z.array(z.object({
+        day: z.string().optional().describe('Like "Christmas Eve", "Sat Dec 19" or "Day 1". Leave out for a single-meal menu.'),
+        meal: z.string().optional().describe('Like "Dinner", "Breakfast", "Appetizer", "Side", "Dessert".'),
+        recipe_id: z.string().optional().describe('A family recipe id from search_recipes.'),
+        text: z.string().optional().describe('Instead of recipe_id, for something not in the book, like "store-bought rolls".'),
+        note: z.string().optional().describe('Like "double it", "Kathy is bringing this", "leftovers".'),
+      })).optional(),
+    },
+    annotations: { readOnlyHint: false, destructiveHint: false },
+  }, async (a) => {
+    try {
+      const m = await saveMenu(db, a, member);
+      return ok((a.id ? 'Updated' : 'Created') + ' the menu.\n\n' + menuText(m));
+    } catch (e) { return fail('Not saved: ' + e.message); }
+  });
+
+  server.registerTool('delete_menu', {
+    title: 'Delete a menu',
+    description: 'Remove a menu (the recipes on it stay in the book). Only when the person asks; confirm which menu first.',
+    inputSchema: { id: z.string() },
+    annotations: { readOnlyHint: false, destructiveHint: true },
+  }, async ({ id }) => {
+    const m = await getMenu(db, id);
+    if (!m) return fail(`No menu with id "${id}".`);
+    await deleteMenu(db, id);
+    return ok(`Deleted the menu "${m.name}". The recipes on it are still in the book.`);
   });
 
   return server;

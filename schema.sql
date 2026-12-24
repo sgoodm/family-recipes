@@ -37,3 +37,60 @@ CREATE TABLE IF NOT EXISTS books (
   name       TEXT PRIMARY KEY,
   created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+-- Each person's rating of a recipe (1 to 5 stars). No ratings yet = untested.
+CREATE TABLE IF NOT EXISTS ratings (
+  recipe_id  TEXT NOT NULL,
+  email      TEXT NOT NULL,
+  stars      INTEGER NOT NULL,
+  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+  PRIMARY KEY (recipe_id, email)
+);
+
+-- Family notes on a recipe, with who wrote them and when.
+CREATE TABLE IF NOT EXISTS notes (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  recipe_id  TEXT NOT NULL,
+  email      TEXT NOT NULL,
+  text       TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  deleted    INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS notes_recipe ON notes(recipe_id);
+
+-- Who added or changed a recipe, when, why, and what changed (a JSON list of lines).
+CREATE TABLE IF NOT EXISTS changes (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  recipe_id  TEXT NOT NULL,
+  email      TEXT NOT NULL,
+  kind       TEXT NOT NULL,
+  reason     TEXT NOT NULL DEFAULT '',
+  details    TEXT NOT NULL DEFAULT '[]',
+  at         TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS changes_recipe ON changes(recipe_id);
+
+-- Menus: collections for an occasion (Christmas dinner, a week's visit), outside the books.
+CREATE TABLE IF NOT EXISTS menus (
+  id          TEXT PRIMARY KEY,
+  name        TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  created_by  TEXT NOT NULL,
+  updated_by  TEXT NOT NULL,
+  created_at  TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at  TEXT NOT NULL DEFAULT (datetime('now')),
+  deleted     INTEGER NOT NULL DEFAULT 0
+);
+
+-- What's on a menu, in order. An item is a family recipe or a plain line ("store-bought rolls").
+CREATE TABLE IF NOT EXISTS menu_items (
+  id        INTEGER PRIMARY KEY AUTOINCREMENT,
+  menu_id   TEXT NOT NULL,
+  position  INTEGER NOT NULL,
+  day       TEXT NOT NULL DEFAULT '',
+  meal      TEXT NOT NULL DEFAULT '',
+  recipe_id TEXT NOT NULL DEFAULT '',
+  text      TEXT NOT NULL DEFAULT '',
+  note      TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS menu_items_menu ON menu_items(menu_id, position);

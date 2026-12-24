@@ -32,6 +32,7 @@
       <input id="q" type="search" placeholder="Search recipes or ingredients" autocomplete="off" enterkeyhint="search">
     </label>
     <div class="books scroller" id="books" role="tablist" aria-label="Books"></div>
+    <nav class="menu-line scroller" id="menu-line" aria-label="Menus"></nav>
   </div>
 </section>
 
@@ -52,6 +53,7 @@
           <option value="name">A to Z</option>
           <option value="new">Newest first</option>
           <option value="quick">Quickest first</option>
+          <option value="rated">Best rated</option>
         </select>
       </div>
     </div>
@@ -61,6 +63,19 @@
   </section>
 
   <section id="view-recipe" hidden></section>
+
+  <section id="view-menus" hidden>
+    <h2>Menus</h2>
+    <p class="lede">Menus gather family recipes for an occasion, like Christmas dinner or a week of meals while someone visits, laid out by day and meal. They live here, apart from the books, and your Claude builds them. Try asking:</p>
+    <ul class="asks examples">
+      <li>“Make a Christmas dinner menu in the family book: the ham, mashed potatoes, a green vegetable and the pumpkin tart.”</li>
+      <li>“Plan dinners for Mike’s visit, Dec 19 to 28, from family recipes, and save it as a menu.”</li>
+      <li>“Swap Tuesday’s dinner on the visit menu for something gluten-free.”</li>
+    </ul>
+    <div class="grid" id="menus-grid"></div>
+  </section>
+
+  <section id="view-menu" hidden></section>
 
   <section id="view-connect" class="page" hidden>
     <h2>Add recipes with Claude</h2>

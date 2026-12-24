@@ -2,8 +2,9 @@
 
 A private recipe book for the whole family.
 
-- **People browse on the website.** Everyone on the family list signs in with a code emailed to them, then searches, filters and reads every recipe. There is no form: the site is for reading.
-- **Claude adds and changes recipes.** Each person connects the **Family recipes** connector to their own Claude once. Their Claude can then search and read the book, save a new recipe from a photo, link or pasted text, and fix or annotate existing ones. It acts as that person, so the book shows who added what, and every change keeps the previous version.
+- **People browse on the website.** Everyone on the family list signs in with a code emailed to them, then searches, filters, reads and prints recipes (each prints on one page whenever it can). On each recipe they can give their own star rating (a recipe nobody has rated shows as *Untested*) and leave notes, signed and dated. There is no form for recipes themselves.
+- **Claude adds and changes recipes.** Each person connects the **Family recipes** connector to their own Claude once. Their Claude can then search and read the book, save a new recipe from a photo, link or pasted text, and fix or annotate existing ones. It acts as that person, so each recipe shows who added or changed it, when, why ("Mike says 150 g, not 135") and exactly what changed, and every change keeps the previous version.
+- **Menus gather recipes for an occasion.** Christmas dinner, or a week of meals while someone visits, laid out by day and meal. They sit apart from the books, and Claude builds them.
 - **One family list controls everything.** Admins add and remove people on the site's **Family list** page. Taking someone off closes the site to them and signs out their Claude at once.
 
 ## How it fits together
@@ -13,7 +14,7 @@ One Cloudflare Worker serves it all:
 | Path | What it is | Who reaches it |
 |---|---|---|
 | `/` (files in `site/`) | The website | Family members, after the emailed-code sign-in |
-| `/api/*` | The website's data (read recipes; admins manage the family list) | Family members |
+| `/api/*` | The website's data (read recipes and menus, rate, leave notes; admins manage the family list) | Family members |
 | `/mcp` | The Family recipes connector, the one way Claude reads and writes | Claude, with a token tied to one family member |
 | `/authorize` | The one-time "Connect your Claude?" page | Family members, after sign-in |
 | `/oauth/*`, `/.well-known/*` | The connector's sign-in handshake (OAuth 2.1, PKCE) | Claude |
@@ -23,7 +24,7 @@ Pieces and cost:
 | Piece | Role | Cost |
 |---|---|---|
 | Cloudflare Workers + static assets | Website, API and connector | Free plan |
-| Cloudflare D1 | Recipes, edit history, family list | Free plan |
+| Cloudflare D1 | Recipes, edit history, ratings, notes, menus, family list | Free plan |
 | Cloudflare KV | Connector sign-in records (stored as hashes) | Free plan |
 | Cloudflare Access (Zero Trust) | Emailed one-time codes that prove who someone is | Free up to 50 people |
 | Custom domain (optional) | A nicer address than `family-recipes.<you>.workers.dev` | About $10 a year |
@@ -36,7 +37,13 @@ Pieces and cost:
 | `search_recipes` | Find recipes by words, book, category, time, or without gluten or dairy |
 | `get_recipe` | Read a full recipe card (also as JSON, for copying into a household planner) |
 | `add_recipe` | Save a new recipe. Refuses near-duplicates unless Claude confirms with the person |
-| `update_recipe` | Change only the fields that change. The old version is kept |
+| `update_recipe` | Change only the fields that change, with a reason. Records who, when and what changed; the old version is kept |
+| `add_note` | Leave a signed, dated note on a recipe |
+| `rate_recipe` | Set this person's 1 to 5 star rating |
+| `list_menus`, `get_menu` | See the family's menus |
+| `save_menu`, `delete_menu` | Build or change a menu from family recipes (plain lines like "store-bought rolls" are fine too), or remove one |
+
+New tables are created automatically on the next request after a deploy; existing recipes and people are never touched. `data/menus.json` is sample data used only by the offline preview.
 
 The connector also gives Claude instructions on formatting: keep amounts and steps as the source gives them, put anything unclear in `gaps` and handwritten remarks in `notes`.
 

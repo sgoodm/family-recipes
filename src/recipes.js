@@ -99,21 +99,120 @@ export async function addRecipe(db, input, member) {
     db.prepare('INSERT INTO recipes (id, book, category, name, data, added_by) VALUES (?, ?, ?, ?, ?, ?)')
       .bind(id, r.book, r.category, r.name, JSON.stringify(r), member.name),
     db.prepare('INSERT OR IGNORE INTO books (name) VALUES (?)').bind(r.book),
+    db.prepare("INSERT INTO changes (recipe_id, email, kind, reason) VALUES (?, ?, 'added', ?)").bind(id, member.email, str(input.source, 300)),
   ]);
   return { ...r, id, addedBy: member.name };
 }
 
-export async function updateRecipe(db, id, changes, member) {
+// `reason` says why, and who suggested it if that wasn't the person making the change.
+export async function updateRecipe(db, id, changes, member, reason = '') {
   const row = await db.prepare('SELECT id, data, added_by FROM recipes WHERE id = ? AND deleted = 0').bind(id).first();
   if (!row) throw new Error(`No recipe with id "${id}".`);
-  const merged = cleanRecipe({ ...JSON.parse(row.data), ...changes });
+  const before = JSON.parse(row.data);
+  const merged = cleanRecipe({ ...before, ...changes });
+  const details = describeChanges(before, merged);
+  if (!details.length) throw new Error('That is the same as the recipe already says, so nothing changed.');
   await db.batch([
     db.prepare('INSERT INTO recipe_versions (recipe_id, data, edited_by) VALUES (?, ?, ?)').bind(row.id, row.data, member.name),
     db.prepare("UPDATE recipes SET book = ?, category = ?, name = ?, data = ?, updated_at = datetime('now') WHERE id = ?")
       .bind(merged.book, merged.category, merged.name, JSON.stringify(merged), row.id),
     db.prepare('INSERT OR IGNORE INTO books (name) VALUES (?)').bind(merged.book),
+    db.prepare("INSERT INTO changes (recipe_id, email, kind, reason, details) VALUES (?, ?, 'changed', ?, ?)")
+      .bind(row.id, member.email, str(reason, 500), JSON.stringify(details)),
   ]);
-  return { ...merged, id: row.id, addedBy: row.added_by };
+  return { ...merged, id: row.id, addedBy: row.added_by, details };
+}
+
+// Plain-language lines saying what changed, like "flour: 135 g → 150 g".
+export function describeChanges(a, b) {
+  const out = [];
+  const show = (v, k) => (v === '' || v == null ? '(none)' : k === 'total' || k === 'hands' ? v + ' min' : String(v));
+  const labels = { name: 'Name', book: 'Book', category: 'Category', serves: 'Serves', total: 'Total time', hands: 'Hands-on time', source: 'Source' };
+  for (const [k, l] of Object.entries(labels)) if ((a[k] ?? '') !== (b[k] ?? '')) out.push(`${l}: ${show(a[k], k)} → ${show(b[k], k)}`);
+  const ing = (i) => [i.amount, i.name].filter(Boolean).join(' ') + (i.prep ? ', ' + i.prep : '');
+  const key = (i) => (i.group || '') + '|' + i.name.toLowerCase();
+  const was = new Map((a.ingredients || []).map((i) => [key(i), i]));
+  const now = new Map((b.ingredients || []).map((i) => [key(i), i]));
+  for (const [k, i] of now) {
+    const o = was.get(k);
+    if (!o) out.push(`Added ingredient: ${ing(i)}`);
+    else if ((o.amount || '') !== (i.amount || '')) out.push(`${i.name}: ${o.amount || '(no amount)'} → ${i.amount || '(no amount)'}`);
+    else if ((o.prep || '') !== (i.prep || '')) out.push(`${i.name}: “${o.prep || ''}” → “${i.prep || ''}”`);
+  }
+  for (const [k, i] of was) if (!now.has(k)) out.push(`Removed ingredient: ${ing(i)}`);
+  const cut = (t) => (t.length > 140 ? t.slice(0, 137) + '…' : t);
+  const ma = a.method || [], mb = b.method || [];
+  for (let n = 0; n < Math.max(ma.length, mb.length); n++) {
+    if (ma[n] === mb[n]) continue;
+    if (mb[n] == null) out.push(`Removed step ${n + 1}`);
+    else if (ma[n] == null) out.push(`Added step ${n + 1}: ${cut(mb[n])}`);
+    else out.push(`Step ${n + 1} now reads: ${cut(mb[n])}`);
+  }
+  for (const [k, l] of [['notes', 'note'], ['gaps', 'gap']]) {
+    const x = new Set(a[k] || []), y = new Set(b[k] || []);
+    for (const t of y) if (!x.has(t)) out.push(`Added ${l}: ${cut(t)}`);
+    for (const t of x) if (!y.has(t)) out.push(`Removed ${l}: ${cut(t)}`);
+  }
+  if ((a.contains || []).join() !== (b.contains || []).join()) out.push(`Contains: ${(a.contains || []).join(', ') || '(nothing listed)'} → ${(b.contains || []).join(', ') || '(nothing listed)'}`);
+  return out.length > 15 ? [...out.slice(0, 14), `…and ${out.length - 14} more changes`] : out;
+}
+
+// ---------- ratings, notes and history ----------
+
+async function names(db) {
+  const { results } = await db.prepare('SELECT email, name FROM members').all();
+  const map = new Map(results.map((m) => [m.email, m.name]));
+  return (email) => map.get(email) || String(email).split('@')[0];
+}
+
+// Per recipe: average stars, how many people rated it, and this person's own rating.
+export async function ratingSummary(db, email) {
+  const { results } = await db.prepare('SELECT recipe_id, AVG(stars) AS avg, COUNT(*) AS n, MAX(CASE WHEN email = ? THEN stars END) AS mine FROM ratings GROUP BY recipe_id').bind(email || '').all();
+  return new Map(results.map((r) => [r.recipe_id, { avg: Math.round(r.avg * 10) / 10, n: r.n, mine: r.mine || 0 }]));
+}
+
+export async function rateRecipe(db, id, stars, member) {
+  if (!(await db.prepare('SELECT 1 FROM recipes WHERE id = ? AND deleted = 0').bind(id).first())) throw new Error(`No recipe with id "${id}".`);
+  stars = Math.round(Number(stars));
+  if (!stars) {
+    await db.prepare('DELETE FROM ratings WHERE recipe_id = ? AND email = ?').bind(id, member.email).run();
+    return { stars: 0 };
+  }
+  if (!(stars >= 1 && stars <= 5)) throw new Error('Stars must be 1 to 5 (or 0 to clear).');
+  await db.prepare(`INSERT INTO ratings (recipe_id, email, stars) VALUES (?, ?, ?)
+      ON CONFLICT(recipe_id, email) DO UPDATE SET stars = excluded.stars, updated_at = datetime('now')`).bind(id, member.email, stars).run();
+  return { stars };
+}
+
+export async function addNote(db, id, text, member) {
+  text = str(text, 2000);
+  if (!text) throw new Error('The note is empty.');
+  if (!(await db.prepare('SELECT 1 FROM recipes WHERE id = ? AND deleted = 0').bind(id).first())) throw new Error(`No recipe with id "${id}".`);
+  const r = await db.prepare('INSERT INTO notes (recipe_id, email, text) VALUES (?, ?, ?) RETURNING id, created_at').bind(id, member.email, text).first();
+  return { id: r.id, text, name: member.name, at: r.created_at, mine: true };
+}
+
+// Notes can be taken down by whoever wrote them, or by an admin.
+export async function deleteNote(db, noteId, member) {
+  const n = await db.prepare('SELECT email FROM notes WHERE id = ? AND deleted = 0').bind(noteId).first();
+  if (!n) throw new Error('That note is already gone.');
+  if (n.email !== member.email && !member.admin) throw new Error('Only the person who wrote a note, or an admin, can remove it.');
+  await db.prepare('UPDATE notes SET deleted = 1 WHERE id = ?').bind(noteId).run();
+}
+
+// Everything the family has said and done about one recipe.
+export async function activity(db, id, email) {
+  const who = await names(db);
+  const [r, n, c] = await db.batch([
+    db.prepare('SELECT email, stars, updated_at FROM ratings WHERE recipe_id = ? ORDER BY updated_at').bind(id),
+    db.prepare('SELECT id, email, text, created_at FROM notes WHERE recipe_id = ? AND deleted = 0 ORDER BY created_at DESC, id DESC').bind(id),
+    db.prepare('SELECT email, kind, reason, details, at FROM changes WHERE recipe_id = ? ORDER BY at DESC, id DESC').bind(id),
+  ]);
+  return {
+    ratings: r.results.map((x) => ({ name: who(x.email), stars: x.stars, at: x.updated_at, mine: x.email === email })),
+    notes: n.results.map((x) => ({ id: x.id, name: who(x.email), text: x.text, at: x.created_at, mine: x.email === email })),
+    changes: c.results.map((x) => ({ name: who(x.email), kind: x.kind, reason: x.reason, details: JSON.parse(x.details || '[]'), at: x.at })),
+  };
 }
 
 // ---------- members (the invite list) ----------
@@ -153,4 +252,63 @@ export async function saveMember(db, m) {
 
 export async function removeMember(db, email) {
   await db.prepare('UPDATE members SET active = 0 WHERE email = ?').bind(String(email).toLowerCase()).run();
+}
+
+// ---------- menus ----------
+
+export async function listMenus(db) {
+  const who = await names(db);
+  const { results } = await db.prepare(`SELECT m.id, m.name, m.description, m.created_by, m.updated_by, m.updated_at,
+      (SELECT COUNT(*) FROM menu_items i WHERE i.menu_id = m.id) AS items
+      FROM menus m WHERE m.deleted = 0 ORDER BY m.updated_at DESC`).all();
+  return results.map((m) => ({ id: m.id, name: m.name, description: m.description, items: m.items, createdBy: who(m.created_by), updatedBy: who(m.updated_by), updatedAt: m.updated_at }));
+}
+
+export async function getMenu(db, id) {
+  const who = await names(db);
+  const m = await db.prepare('SELECT * FROM menus WHERE id = ? AND deleted = 0').bind(id).first();
+  if (!m) return null;
+  const { results } = await db.prepare(`SELECT i.day, i.meal, i.recipe_id, i.text, i.note, r.name AS recipe_name, r.book
+      FROM menu_items i LEFT JOIN recipes r ON r.id = i.recipe_id AND r.deleted = 0 WHERE i.menu_id = ? ORDER BY i.position`).bind(id).all();
+  return {
+    id: m.id, name: m.name, description: m.description, createdBy: who(m.created_by), updatedBy: who(m.updated_by), createdAt: m.created_at, updatedAt: m.updated_at,
+    items: results.map((i) => ({ day: i.day, meal: i.meal, recipeId: i.recipe_id || '', recipeName: i.recipe_name || '', book: i.book || '', text: i.text, note: i.note, missing: !!i.recipe_id && !i.recipe_name })),
+  };
+}
+
+// Create a menu, or replace an existing one's details and items. Every recipe_id must exist.
+export async function saveMenu(db, input, member) {
+  const name = str(input.name, 120);
+  let id = str(input.id, 80);
+  const items = (Array.isArray(input.items) ? input.items : []).slice(0, 200).map((i) => ({
+    day: str(i.day, 60), meal: str(i.meal, 60), recipe_id: str(i.recipe_id ?? i.recipeId, 80), text: str(i.text, 200), note: str(i.note, 300),
+  })).filter((i) => i.recipe_id || i.text);
+  const ids = [...new Set(items.map((i) => i.recipe_id).filter(Boolean))];
+  const missing = [];
+  for (const rid of ids) if (!(await db.prepare('SELECT 1 FROM recipes WHERE id = ? AND deleted = 0').bind(rid).first())) missing.push(rid);
+  if (missing.length) throw new Error(`No recipe with id ${missing.map((x) => `"${x}"`).join(', ')}. Use search_recipes to find the right id, or put it in as a plain "text" item.`);
+  const stmts = [];
+  if (id) {
+    const m = await db.prepare('SELECT name, description FROM menus WHERE id = ? AND deleted = 0').bind(id).first();
+    if (!m) throw new Error(`No menu with id "${id}".`);
+    stmts.push(db.prepare("UPDATE menus SET name = ?, description = ?, updated_by = ?, updated_at = datetime('now') WHERE id = ?")
+      .bind(name || m.name, input.description == null ? m.description : str(input.description, 1000), member.email, id));
+  } else {
+    if (!name) throw new Error('Give the menu a name.');
+    id = slug(name); let n = 2;
+    while (await db.prepare('SELECT 1 FROM menus WHERE id = ?').bind(id).first()) id = slug(name) + '-' + n++;
+    stmts.push(db.prepare('INSERT INTO menus (id, name, description, created_by, updated_by) VALUES (?, ?, ?, ?, ?)')
+      .bind(id, name, str(input.description, 1000), member.email, member.email));
+  }
+  if (input.items != null) {
+    stmts.push(db.prepare('DELETE FROM menu_items WHERE menu_id = ?').bind(id));
+    items.forEach((i, n) => stmts.push(db.prepare('INSERT INTO menu_items (menu_id, position, day, meal, recipe_id, text, note) VALUES (?, ?, ?, ?, ?, ?, ?)')
+      .bind(id, n, i.day, i.meal, i.recipe_id, i.text, i.note)));
+  }
+  await db.batch(stmts);
+  return getMenu(db, id);
+}
+
+export async function deleteMenu(db, id) {
+  await db.prepare("UPDATE menus SET deleted = 1, updated_at = datetime('now') WHERE id = ?").bind(id).run();
 }

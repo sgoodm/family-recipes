@@ -1,7 +1,7 @@
-// The website's API, for signed-in family members. Read-only for recipes:
-// recipes are added and changed through each person's Claude.
+// The website's API, for signed-in family members. Recipes themselves are added and
+// changed through each person's Claude; here people can rate them and leave notes.
 import { accessEmail } from './access.js';
-import { getMember, allRecipes, getRecipe, listMembers, saveMember, removeMember, listBooks, addBook } from './recipes.js';
+import { getMember, allRecipes, getRecipe, listMembers, saveMember, removeMember, listBooks, addBook, ratingSummary, rateRecipe, addNote, deleteNote, activity, listMenus, getMenu } from './recipes.js';
 
 const json = (body, status = 200) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
 
@@ -27,9 +27,16 @@ export async function handleApi(request, env) {
   const me = await getMember(env, email);
   if (!me) return json({ error: email ? 'Not on the family list' : 'Not signed in', email }, email ? 403 : 401);
   const m = request.method;
+  // Writes must come from the site's own pages: a JSON body can't be sent cross-site without CORS.
+  if (m !== 'GET' && m !== 'DELETE' && !(request.headers.get('content-type') || '').includes('application/json')) return json({ error: 'Send JSON' }, 415);
+  if (m === 'DELETE' && request.headers.get('sec-fetch-site') && request.headers.get('sec-fetch-site') !== 'same-origin') return json({ error: 'Not allowed' }, 403);
 
   if (path === '/api/me' && m === 'GET') return json({ ...me, site: env.SITE_URL || url.origin });
-  if (path === '/api/recipes' && m === 'GET') return json(await allRecipes(env.DB));
+  if (path === '/api/recipes' && m === 'GET') {
+    const [list, ratings] = await Promise.all([allRecipes(env.DB), ratingSummary(env.DB, me.email)]);
+    for (const r of list) r.rating = ratings.get(r.id) || { avg: 0, n: 0, mine: 0 };
+    return json(list);
+  }
   if (path === '/api/books' && m === 'GET') return json(await listBooks(env.DB));
   if (path === '/api/books' && m === 'POST') {
     if (!me.admin) return json({ error: 'Only an admin can add a book' }, 403);
@@ -39,6 +46,25 @@ export async function handleApi(request, env) {
   if (rid && m === 'GET') {
     const r = await getRecipe(env.DB, decodeURIComponent(rid[1]));
     return r ? json(r) : json({ error: 'Not found' }, 404);
+  }
+  const ra = path.match(/^\/api\/recipes\/([^/]+)\/(activity|rating|notes)$/);
+  if (ra) {
+    const id = decodeURIComponent(ra[1]);
+    try {
+      if (ra[2] === 'activity' && m === 'GET') return json(await activity(env.DB, id, me.email));
+      if (ra[2] === 'rating' && m === 'PUT') return json(await rateRecipe(env.DB, id, (await request.json()).stars, me));
+      if (ra[2] === 'notes' && m === 'POST') return json(await addNote(env.DB, id, (await request.json()).text, me), 201);
+    } catch (e) { return json({ error: e.message }, 400); }
+  }
+  if (path === '/api/menus' && m === 'GET') return json(await listMenus(env.DB));
+  const mid = path.match(/^\/api\/menus\/([^/]+)$/);
+  if (mid && m === 'GET') {
+    const menu = await getMenu(env.DB, decodeURIComponent(mid[1]));
+    return menu ? json(menu) : json({ error: 'Not found' }, 404);
+  }
+  const nd = path.match(/^\/api\/notes\/(\d+)$/);
+  if (nd && m === 'DELETE') {
+    try { await deleteNote(env.DB, Number(nd[1]), me); return json({ ok: true }); } catch (e) { return json({ error: e.message }, 400); }
   }
 
   // ---- admin: the family list ----

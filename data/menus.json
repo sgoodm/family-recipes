@@ -1,0 +1,23 @@
+[
+  {"id": "christmas-dinner-2026", "name": "Christmas dinner 2026", "description": "Dinner for 3 on Christmas Day, gluten-free where it matters.", "createdBy": "Seth", "updatedBy": "Seth", "updatedAt": "2026-12-24 12:00:00",
+   "items": [
+     {"day": "", "meal": "Main", "recipeId": "honeybaked-ham-potato-celery-root-au-gratin", "text": "", "note": ""},
+     {"day": "", "meal": "Side", "recipeId": "kitchn-best-mashed-potatoes", "text": "", "note": "use lactose-free milk"},
+     {"day": "", "meal": "Side", "recipeId": "green-beans-almonds-caramelized-shallots", "text": "", "note": ""},
+     {"day": "", "meal": "Bread", "recipeId": "", "text": "Store-bought gluten-free rolls", "note": ""},
+     {"day": "", "meal": "Dessert", "recipeId": "cream-cheese-pumpkin-tart", "text": "", "note": "make Christmas Eve"}
+   ]},
+  {"id": "mikes-visit-dec-19-28", "name": "Mike’s visit, Dec 19 to 28", "description": "Dinners for 3 while Mike is here.", "createdBy": "Seth", "updatedBy": "Seth", "updatedAt": "2026-12-16 18:00:00",
+   "items": [
+     {"day": "Sat Dec 19", "meal": "Dinner", "recipeId": "slow-cooker-marry-me-gnocchi-soup", "text": "", "note": ""},
+     {"day": "Sun Dec 20", "meal": "Dinner", "recipeId": "beef-stew-sweet-potatoes", "text": "", "note": "makes two nights"},
+     {"day": "Mon Dec 21", "meal": "Dinner", "recipeId": "", "text": "Beef stew leftovers", "note": ""},
+     {"day": "Tue Dec 22", "meal": "Dinner", "recipeId": "coconut-chicken-sweet-potato", "text": "", "note": ""},
+     {"day": "Wed Dec 23", "meal": "Dinner", "recipeId": "sheet-pan-kielbasa", "text": "", "note": ""},
+     {"day": "Thu Dec 24", "meal": "Dinner", "recipeId": "ci-green-chili-with-pork", "text": "", "note": ""},
+     {"day": "Thu Dec 24", "meal": "Dessert", "recipeId": "cream-cheese-pumpkin-tart", "text": "", "note": ""},
+     {"day": "Fri Dec 25", "meal": "Dinner", "recipeId": "", "text": "Christmas dinner (see its menu)", "note": ""},
+     {"day": "Sat Dec 26", "meal": "Dinner", "recipeId": "korean-beef-bowls", "text": "", "note": ""},
+     {"day": "Sun Dec 27", "meal": "Dinner", "recipeId": "spicy-black-bean-soup-ham", "text": "", "note": "makes two nights"}
+   ]}
+]
