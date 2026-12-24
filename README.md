@@ -57,7 +57,7 @@ Nothing needs to run on your own computer. On its first request the Worker creat
 8. **(you)** A second **Self-hosted** app on the same address with three paths, `mcp`, `oauth` and `.well-known`, and a **Bypass**, **Everyone** policy. Claude must reach these without the emailed code; they are protected by the connector's own tokens.
 9. Fill in `SITE_URL`, `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD` and `ADMIN_EMAILS` in `wrangler.jsonc` and push; the site redeploys.
 10. Sign in to the site, open **Family list**, and add everyone, with each person's household and the book their Claude should add to.
-11. Each person opens **Add recipes with Claude** on the site and follows the three steps there.
+11. Each person opens **Add recipes with Claude** on the site and follows the steps there. In short: on a computer, open https://claude.ai/customize/connectors, press **Add custom connector**, name it Family recipes, paste `SITE_URL/mcp`, press **Add**, then **Connect** and sign in with the emailed code. The phone apps can use a connector but can't add one. On a Team or Enterprise Claude account only the owner can add custom connectors; the Free plan allows one.
 
 From a terminal instead: `npm install`, `npx wrangler login`, `npx wrangler d1 create family-recipes`, `npx wrangler kv namespace create OAUTH_KV`, then `npx wrangler deploy`.
 

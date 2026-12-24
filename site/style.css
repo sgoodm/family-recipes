@@ -279,3 +279,5 @@ body.has-hero .bar { border-bottom-color: transparent; }
   .nav { width: 100%; }
   .nav .btn { flex: 1; }
 }
+.hint.sub { display: block; margin-top: 6px; }
+.panel > .hint { margin: 0 0 14px; }

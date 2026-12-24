@@ -67,12 +67,26 @@
     <p class="lede">Recipes go into the book through your own Claude. Connect it once, then just ask, like <i>“Save this recipe to the family book”</i> with a photo of a recipe card, a link or pasted text. Claude formats it, checks for duplicates, saves it and gives you the link.</p>
     <div class="card panel">
       <h3>Connect your Claude</h3>
+      <p class="hint">Do this once, in a web browser on a computer (or the Claude desktop app). Claude’s phone apps can use the connector afterwards but can’t add it. Menus look a little different from place to place, so the link below takes you straight to the right page.</p>
       <ol class="how">
-        <li><b>Open Claude’s connector settings.</b> In Claude, go to Settings, then Connectors, then <i>Add custom connector</i>.</li>
-        <li><b>Name it “Family recipes” and paste this address:</b>
+        <li><b>Copy this address.</b>
           <span class="copyrow"><code id="mcp-url"></code><button class="btn btn-primary" id="copy-url" type="button">Copy address</button></span></li>
-        <li><b>Connect.</b> Sign in with the code emailed to you, then press <i>Connect</i>.</li>
+        <li><b>Open Claude’s connector page.</b>
+          <span class="copyrow"><a class="btn btn-outline" href="https://claude.ai/customize/connectors" target="_blank" rel="noopener">Open claude.ai/customize/connectors</a></span>
+          <span class="hint sub">If the link doesn’t open it, sign in at claude.ai and choose <i>Customize</i>, then <i>Connectors</i>. In older versions this sits under <i>Settings</i>, then <i>Connectors</i>.</span></li>
+        <li><b>Add it.</b> Press <i>Add custom connector</i> (sometimes a <i>+</i> button first). Name it <i>Family recipes</i>, paste the address, leave everything else as it is, and press <i>Add</i>.</li>
+        <li><b>Sign in.</b> Press <i>Connect</i>. A page from this site opens. If it asks, enter your email and the code we send you, then press <i>Connect</i> once more.</li>
+        <li><b>Check it.</b> In a new chat, ask Claude <i>“What books are in the family recipe book?”</i> If Claude doesn’t seem to know about it, press <i>+</i> in the chat box, choose <i>Connectors</i>, and turn on <i>Family recipes</i>.</li>
       </ol>
+    </div>
+    <div class="card panel">
+      <h3>If something’s different</h3>
+      <ul class="asks">
+        <li><b>On your phone:</b> add it on a computer first. After that it shows up in the Claude app on your phone too, signed in as you.</li>
+        <li><b>Work or school Claude account</b> (Team or Enterprise): only that account’s owner can add custom connectors. Use a personal Claude account instead, or ask the owner to add the address.</li>
+        <li><b>Free Claude plan:</b> you can add one custom connector, so this needs to be it.</li>
+        <li><b>No <i>Add custom connector</i> button:</b> you’re probably on a work or school account, or the phone app.</li>
+      </ul>
     </div>
     <div class="card panel">
       <h3>What to ask</h3>
