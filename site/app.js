@@ -83,7 +83,8 @@
   // ---------- list ----------
   function renderBooks() {
     const all = [['', 'All books'], ...books().map((b) => [b, b])];
-    $('books').innerHTML = all.map(([v, l]) => `<button role="tab" data-book="${esc(v)}" aria-selected="${state.book === v}">${esc(l)}</button>`).join('');
+    const n = (b) => (b ? state.recipes.filter((r) => r.book === b).length : state.recipes.length);
+    $('books').innerHTML = all.map(([v, l]) => `<button role="tab" data-book="${esc(v)}" aria-selected="${state.book === v}">${esc(l)}<small>${n(v)}</small></button>`).join('');
   }
   function renderCats() {
     const inBook = state.recipes.filter((r) => !state.book || r.book === state.book);
@@ -95,13 +96,13 @@
       ...cats.map((c) => `<button data-cat="${esc(c)}" aria-pressed="${state.cat === c}">${esc(c)}<small>${counts[c]}</small></button>`)].join('');
   }
   function card(r) {
-    return `<a class="card" href="#r-${esc(r.id)}">
-      <span class="cat">${esc(r.category)}</span>
+    return `<a class="card rcard" href="#r-${esc(r.id)}">
+      <span class="eyebrow">${esc(state.book ? r.category : r.book + ' · ' + r.category)}</span>
       <h3>${esc(r.name)}</h3>
       <div class="meta">
         ${r.total ? `<span>${esc(mins(r.total))}</span>` : ''}
         ${r.serves ? `<span>Serves ${esc(r.serves)}</span>` : ''}
-        ${r.contains.map((t) => `<span class="tag">${t === 'gluten' ? 'Gluten' : 'Dairy'}</span>`).join('')}
+        ${r.contains.map((t) => `<span class="pill">${t === 'gluten' ? 'Gluten' : 'Dairy'}</span>`).join('')}
       </div></a>`;
   }
   function renderList() {
@@ -110,8 +111,8 @@
     $('result-line').textContent = list.length === 1 ? '1 recipe' : list.length + ' recipes';
     const emptyBook = state.book && !state.recipes.some((r) => r.book === state.book);
     $('grid').innerHTML = list.slice(0, state.shown).map(card).join('') || (emptyBook
-      ? `<p>No recipes in ${esc(state.book)} yet. <a href="#connect">Connect your Claude</a> and ask it to save one here.</p>`
-      : '<p>No recipes match. Try fewer words, or <a href="#connect">ask your Claude to add it</a>.</p>');
+      ? `<div class="card empty"><h3>No recipes in ${esc(state.book)} yet</h3><p class="hint">Recipes arrive here when someone’s Claude saves them to this book. <a href="#connect">Connect your Claude</a>.</p></div>`
+      : '<div class="card empty"><h3>No recipes match</h3><p class="hint">Try fewer words or another filter, or <a href="#connect">ask your Claude to add it</a>.</p></div>');
     $('more').hidden = list.length <= state.shown;
   }
 
@@ -128,23 +129,23 @@
     v.innerHTML = `
       <a class="back" href="#">← All recipes</a>
       <div class="r-head">
-        <span class="cat">${esc(r.book)} · ${esc(r.category)}</span>
+        <span class="eyebrow">${esc(r.book)} · ${esc(r.category)}</span>
         <h2>${esc(r.name)}</h2>
         ${r.source || r.addedBy ? `<div class="meta">${[r.source && 'From ' + esc(r.source), r.addedBy && 'Added by ' + esc(r.addedBy)].filter(Boolean).join(' · ')}</div>` : ''}
       </div>
-      <div class="r-facts">
+      <div class="r-facts card">
         ${r.total ? `<div><b>${esc(mins(r.total))}</b>total</div>` : ''}
         ${r.hands ? `<div><b>${esc(mins(r.hands))}</b>hands-on</div>` : ''}
         ${r.serves ? `<div><b>${esc(r.serves)}</b>serves</div>` : ''}
         ${r.contains.length ? `<div><b>${r.contains.map((t) => (t === 'gluten' ? 'Gluten' : 'Dairy')).join(', ')}</b>contains</div>` : ''}
       </div>
       <div class="r-body">
-        <div><h3>Ingredients</h3><ul class="ings">${ings}</ul></div>
-        <div><h3>Steps</h3><ol class="steps">${r.method.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>
+        <div class="card"><h3>Ingredients</h3><ul class="ings">${ings}</ul></div>
+        <div class="card"><h3>Steps</h3><ol class="steps">${r.method.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>
           ${list('Notes', r.notes)}${list('Gaps in the original', r.gaps)}</div>
       </div>
       <div class="r-actions">
-        <button class="btn" id="print">Print</button>
+        <button class="btn" id="print">Print recipe</button>
         <span class="hint">To change this recipe, ask your Claude, like “In the family book, add a note to ${esc(r.name)}…”</span>
         <span class="err" id="r-msg"></span>
       </div>`;
@@ -156,7 +157,7 @@
     $('mcp-url').textContent = siteUrl() + '/mcp';
   }
   $('copy-url').addEventListener('click', async () => {
-    try { await navigator.clipboard.writeText($('mcp-url').textContent); $('copy-url').textContent = 'Copied'; }
+    try { await navigator.clipboard.writeText($('mcp-url').textContent); $('copy-url').textContent = 'Copied'; setTimeout(() => ($('copy-url').textContent = 'Copy address'), 2000); }
     catch { $('copy-url').textContent = 'Select and copy it'; }
   });
 
@@ -167,10 +168,11 @@
     let rows = [];
     try { rows = await api.people(); } catch (e) { $('p-err').textContent = e.message; }
     $('p-rows').innerHTML = rows.map((p) => `<tr>
-      <td>${esc(p.name)}${p.admin ? ' <span class="tag">Admin</span>' : ''}</td><td>${esc(p.email)}</td><td>${esc(p.household)}</td><td>${esc(p.book)}</td>
-      <td>${p.active ? esc(p.claudes ?? 0) : ''}</td>
-      <td>${p.active ? `<button class="btn btn-danger" data-remove="${esc(p.email)}">Take off the list</button>` : 'Removed'}</td></tr>`).join('')
-      || '<tr><td colspan="6">Nobody yet. Admins named in the site settings can always sign in.</td></tr>';
+      <td data-l="Name">${esc(p.name)}${p.admin ? ' <span class="pill">Admin</span>' : ''}</td><td data-l="Email">${esc(p.email)}</td>
+      <td data-l="Household">${esc(p.household)}</td><td data-l="Book">${esc(p.book)}</td>
+      <td data-l="Claudes" class="num">${p.active ? esc(p.claudes ?? 0) : ''}</td>
+      <td data-l="">${p.active ? `<button class="btn btn-danger btn-sm" data-remove="${esc(p.email)}">Remove</button>` : '<span class="hint">Removed</span>'}</td></tr>`).join('')
+      || '<tr><td colspan="6" class="hint">Nobody yet. Admins named in the site settings can always sign in.</td></tr>';
   }
   $('p-form').addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -191,7 +193,7 @@
   $('p-rows').addEventListener('click', async (e) => {
     const b = e.target.closest('[data-remove]');
     if (!b) return;
-    if (b.dataset.confirm !== '1') { b.dataset.confirm = '1'; b.textContent = 'Press again to confirm'; return; }
+    if (b.dataset.confirm !== '1') { b.dataset.confirm = '1'; b.textContent = 'Press again to remove'; return; }
     await api.removePerson(b.dataset.remove);
     renderPeople();
   });
@@ -199,6 +201,8 @@
   // ---------- routing ----------
   function show(view) {
     for (const v of ['list', 'recipe', 'connect', 'people']) $('view-' + v).hidden = v !== view;
+    $('hero').hidden = view !== 'list';
+    document.body.classList.toggle('has-hero', view === 'list');
   }
   function route() {
     renderBooks();

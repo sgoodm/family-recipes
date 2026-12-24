@@ -4,43 +4,50 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Family recipe book</title>
-<meta name="claude:search" content="A private family recipe book shared by several households. Browse recipes by book and category, search by name or ingredient, open a recipe card with ingredients and steps, and connect their own Claude to add recipes. Looks like a bold red cookbook cover over a searchable card grid.">
+<meta name="claude:search" content="A private family recipe book shared by several households. Browse recipes by book and category, search by name or ingredient, open a recipe card with ingredients and steps, and connect their own Claude to add recipes. Deep green header with gold accents over a searchable grid of recipe cards, in light and dark themes.">
+<meta name="theme-color" content="#00231b">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Figtree:wght@400;600;700&display=swap">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:ital,wght@0,400;0,700;1,400&family=Noto+Sans:wght@700&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header class="top">
-  <div class="wrap top-in">
+<a class="skip" href="#main">Skip to recipes</a>
+<header class="bar">
+  <div class="wrap bar-in">
     <a class="brand" href="#">Family recipe book</a>
-    <nav class="top-nav">
-      <a href="#connect" class="btn btn-light" id="nav-add">Add recipes with Claude</a>
-      <a href="#people" class="btn btn-ghost" id="nav-people" hidden>Family list</a>
+    <nav class="nav" aria-label="Site">
+      <a href="#connect" class="btn btn-primary btn-sm" id="nav-add">Add with Claude</a>
+      <a href="#people" class="btn btn-outline btn-sm" id="nav-people" hidden>Family list</a>
       <span class="who" id="who"></span>
     </nav>
   </div>
-  <div class="wrap hero">
+</header>
+
+<section class="hero" id="hero">
+  <div class="wrap">
     <h1 id="count-line">Every recipe the family cooks, in one place</h1>
     <label class="search">
       <span class="sr">Search recipes</span>
-      <input id="q" type="search" placeholder="Search by name or ingredient, like “lentil” or “ginger”" autocomplete="off">
+      <input id="q" type="search" placeholder="Search recipes or ingredients" autocomplete="off" enterkeyhint="search">
     </label>
-    <div class="books" id="books" role="tablist" aria-label="Books"></div>
+    <div class="books scroller" id="books" role="tablist" aria-label="Books"></div>
   </div>
-</header>
+</section>
 
 <div class="banner" id="preview-banner" hidden>
   <div class="wrap">Preview. On the real site everyone signs in with an emailed code, and each person’s Claude adds recipes through the Family recipes connector.</div>
 </div>
 
-<main class="wrap" id="main">
+<main class="wrap" id="main" tabindex="-1">
   <section id="view-list">
     <div class="filters">
-      <div class="chips" id="cats"></div>
+      <div class="chips scroller" id="cats" aria-label="Categories"></div>
       <div class="toggles">
-        <label class="tog"><input type="checkbox" id="f-gluten"> No gluten</label>
-        <label class="tog"><input type="checkbox" id="f-dairy"> No dairy</label>
-        <select id="sort" aria-label="Sort">
+        <label class="check"><input type="checkbox" id="f-gluten"> No gluten</label>
+        <label class="check"><input type="checkbox" id="f-dairy"> No dairy</label>
+        <label class="sr" for="sort">Sort</label>
+        <select id="sort">
           <option value="book">Book order</option>
           <option value="name">A to Z</option>
           <option value="new">Newest first</option>
@@ -48,58 +55,69 @@
         </select>
       </div>
     </div>
-    <p class="result-line" id="result-line"></p>
+    <p class="result-line" id="result-line" aria-live="polite"></p>
     <div class="grid" id="grid"></div>
-    <div class="more"><button class="btn" id="more" hidden>Show more</button></div>
+    <div class="more"><button class="btn" id="more" hidden>Show more recipes</button></div>
   </section>
 
   <section id="view-recipe" hidden></section>
 
-  <section id="view-connect" hidden>
+  <section id="view-connect" class="page" hidden>
     <h2>Add recipes with Claude</h2>
     <p class="lede">Recipes go into the book through your own Claude. Connect it once, then just ask, like <i>“Save this recipe to the family book”</i> with a photo of a recipe card, a link or pasted text. Claude formats it, checks for duplicates, saves it and gives you the link.</p>
-    <ol class="how">
-      <li><b>Open Claude’s connector settings.</b> In Claude, go to Settings → Connectors → <i>Add custom connector</i>.</li>
-      <li><b>Name it “Family recipes” and paste this address:</b>
-        <span class="copyrow"><code id="mcp-url"></code><button class="btn" id="copy-url" type="button">Copy</button></span></li>
-      <li><b>Connect.</b> You’ll sign in with the code emailed to you, then press <i>Connect</i>. That’s it.</li>
-    </ol>
-    <h3>What to ask</h3>
-    <ul class="asks">
-      <li>“Save this recipe to the family book.” (with a photo, link or pasted recipe)</li>
-      <li>“What family recipes use butternut squash?”</li>
-      <li>“Find a gluten-free chicken dinner under 45 minutes from the family book.”</li>
-      <li>“Add a note to Mike’s beef stew that it’s better the next day.”</li>
-      <li>“Copy the split pea soup from the family book into our meal plan.”</li>
-    </ul>
+    <div class="card panel">
+      <h3>Connect your Claude</h3>
+      <ol class="how">
+        <li><b>Open Claude’s connector settings.</b> In Claude, go to Settings, then Connectors, then <i>Add custom connector</i>.</li>
+        <li><b>Name it “Family recipes” and paste this address:</b>
+          <span class="copyrow"><code id="mcp-url"></code><button class="btn btn-primary" id="copy-url" type="button">Copy address</button></span></li>
+        <li><b>Connect.</b> Sign in with the code emailed to you, then press <i>Connect</i>.</li>
+      </ol>
+    </div>
+    <div class="card panel">
+      <h3>What to ask</h3>
+      <ul class="asks">
+        <li>“Save this recipe to the family book.” (with a photo, link or pasted recipe)</li>
+        <li>“What family recipes use butternut squash?”</li>
+        <li>“Find a gluten-free chicken dinner under 45 minutes from the family book.”</li>
+        <li>“Add a note to Mike’s beef stew that it’s better the next day.”</li>
+        <li>“Copy the split pea soup from the family book into our meal plan.”</li>
+      </ul>
+    </div>
     <p class="hint">Your Claude acts as you, so the book shows who added or changed each recipe. Every change keeps the earlier version.</p>
   </section>
 
-  <section id="view-people" hidden>
+  <section id="view-people" class="page wide-page" hidden>
     <h2>Family list</h2>
     <p class="lede">Only people on this list can open the site or connect a Claude. Taking someone off signs out their Claude right away.</p>
-    <h3 class="sub">Books</h3>
-    <p>Each household or relative has a book their Claude adds to: <span id="b-current"></span></p>
-    <form id="b-form" class="pform">
-      <label class="f">New book<input id="b-name" placeholder="Grandma’s cards" autocomplete="off"></label>
-      <button class="btn" type="submit">Add the book</button>
-      <span class="err" id="b-err"></span>
-    </form>
-    <h3 class="sub">People</h3>
-    <form id="p-form" class="pform">
-      <label class="f">Email<input id="p-email" type="email" required autocomplete="off"></label>
-      <label class="f">Name<input id="p-name" placeholder="Kathy"></label>
-      <label class="f">Household<input id="p-household" placeholder="Seth + Kathy"></label>
-      <label class="f">Their book<input id="p-book" list="book-list" placeholder="Book their Claude adds to"></label>
-      <datalist id="book-list"></datalist>
-      <label class="tog"><input type="checkbox" id="p-admin"> Admin</label>
-      <button class="btn btn-main" type="submit">Add to the list</button>
-      <span class="err" id="p-err"></span>
-    </form>
-    <table class="keys stack">
-      <thead><tr><th>Name</th><th>Email</th><th>Household</th><th>Book</th><th>Claudes</th><th></th></tr></thead>
-      <tbody id="p-rows"></tbody>
-    </table>
+    <div class="card panel">
+      <h3>People</h3>
+      <form id="p-form" class="formrow">
+        <label class="f">Email<input id="p-email" type="email" required autocomplete="off"></label>
+        <label class="f">Name<input id="p-name" autocomplete="off"></label>
+        <label class="f">Household<input id="p-household" autocomplete="off"></label>
+        <label class="f">Their book<input id="p-book" list="book-list" autocomplete="off"></label>
+        <datalist id="book-list"></datalist>
+        <div class="actions">
+          <label class="check"><input type="checkbox" id="p-admin"> Admin</label>
+          <button class="btn btn-primary" type="submit">Add person</button>
+        </div>
+      </form>
+      <p class="err" id="p-err" aria-live="polite"></p>
+      <table class="stack">
+        <thead><tr><th scope="col">Name</th><th scope="col">Email</th><th scope="col">Household</th><th scope="col">Book</th><th scope="col">Claudes</th><th scope="col"><span class="sr">Actions</span></th></tr></thead>
+        <tbody id="p-rows"></tbody>
+      </table>
+    </div>
+    <div class="card panel">
+      <h3>Books</h3>
+      <p class="hint">Each household or relative has a book their Claude adds to: <span id="b-current"></span></p>
+      <form id="b-form" class="formrow">
+        <label class="f">New book<input id="b-name" autocomplete="off"></label>
+        <div class="actions"><button class="btn" type="submit">Add book</button></div>
+      </form>
+      <p class="err" id="b-err" aria-live="polite"></p>
+    </div>
   </section>
 </main>
 

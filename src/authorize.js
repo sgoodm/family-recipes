@@ -10,13 +10,17 @@ const page = (title, body, status = 200, headers = new Headers()) => {
   headers.set('content-type', 'text/html; charset=utf-8');
   return new Response(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(title)}</title><style>
-body{margin:0;font:17px/1.55 system-ui,sans-serif;background:#fff;color:#1d1512}
-header{background:#b3261e;color:#fff;padding:22px 20px}header b{font:800 22px Georgia,serif}
-main{max-width:560px;margin:0 auto;padding:24px 20px}h1{font:800 32px/1.1 Georgia,serif;margin:0 0 12px}
-.note{background:#f6f1ee;border-radius:12px;padding:12px 16px}.warn{background:#f2b632;border-radius:12px;padding:12px 16px}
-button{font:inherit;font-weight:700;min-height:48px;padding:8px 20px;border-radius:10px;border:2px solid #b3261e;background:#b3261e;color:#fff;cursor:pointer;margin-right:8px}
-button.alt{background:#fff;color:#b3261e}
-@media(prefers-color-scheme:dark){body{background:#16110f;color:#f4ece8}.note{background:#2b221e}button.alt{background:#16110f}}
+body{margin:0;font:17px/1.6 Barlow,"Helvetica Neue",Arial,sans-serif;background:#f3f5f4;color:#00231b}
+header{background:#00231b;color:#fcfbfa;padding:18px 20px;border-bottom:3px solid #b79257}header b{font:700 20px "Avenir Next",Avenir,"Helvetica Neue",Arial,sans-serif}
+main{max-width:560px;margin:24px auto;padding:24px;background:#fff;border-radius:10px;box-shadow:0 1px 2px rgba(0,35,27,.06),0 6px 16px -8px rgba(0,35,27,.14)}
+h1{font:700 clamp(1.6rem,4vw,2rem)/1.15 "Avenir Next",Avenir,"Helvetica Neue",Arial,sans-serif;margin:0 0 12px}
+.note{background:#eaefed;border-radius:10px;padding:12px 16px}.warn{background:#e9f4e6;border-left:4px solid #b79257;border-radius:6px;padding:12px 16px}
+button{font:700 14px "Noto Sans","Helvetica Neue",Arial,sans-serif;min-height:44px;padding:10px 18px;border-radius:6px;border:1px solid #00795e;background:#00795e;color:#fff;cursor:pointer;margin:0 8px 8px 0}
+button.alt{background:transparent;color:#00231b;border-color:#7b8985}
+button:focus-visible{outline:2px solid #00795e;outline-offset:2px}
+@media(max-width:600px){main{margin:0;border-radius:0}}
+@media(prefers-color-scheme:dark){body{background:#00231b;color:#fcfbfa}main{background:#123a30;box-shadow:none}.note{background:#0c3027}.warn{background:#0c3027}
+button{background:#b79257;border-color:#b79257;color:#00231b}button.alt{background:transparent;color:#fcfbfa;border-color:#70a095}button:focus-visible{outline-color:#b79257}}
 </style></head><body><header><b>Family recipe book</b></header><main><h1>${esc(title)}</h1>${body}</main></body></html>`, { status, headers });
 };
 
