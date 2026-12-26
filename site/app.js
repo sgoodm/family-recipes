@@ -93,12 +93,20 @@
   // ---------- helpers ----------
   const mins = (m) => { m = Number(m); if (!m) return ''; return m < 60 ? m + ' min' : Math.floor(m / 60) + ' hr' + (m % 60 ? ' ' + (m % 60) + ' min' : ''); };
   const books = () => [...new Set([...state.bookList, ...state.recipes.map((r) => r.book)])];
-  const haystack = (r) => (r._h ||= [r.name, r.source, r.category, ...r.ingredients.map((i) => i.name)].join(' ').toLowerCase());
+  const haystack = (r) => (r._h ||= [r.name, r.source, r.category, ...r.ingredients.map((i) => i.name), ...(r.notes || [])].join(' ').toLowerCase());
   const when = (at) => { const d = new Date(String(at).replace(' ', 'T') + (String(at).includes('Z') ? '' : 'Z')); return isNaN(d) ? '' : d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }); };
   const starRow = (n) => `<span class="stars" aria-label="${n} of 5 stars">${'★'.repeat(n)}<span class="off">${'★'.repeat(5 - n)}</span></span>`;
   const ratingBadge = (q) => (q?.n ? `<span class="score" title="${q.n} ${q.n === 1 ? 'rating' : 'ratings'}">★ ${q.avg}<small>(${q.n})</small></span>` : '<span class="pill pill-new">Untested</span>');
   const siteUrl = () => (state.live ? (state.me.site || location.origin) : 'https://recipes.your-family-address.net').replace(/\/$/, '');
 
+  function ratingOk(r, f) {
+    const q = r.rating || {};
+    if (f === '4') return q.n > 0 && q.avg >= 4;
+    if (f === 'untested') return !q.n;
+    if (f === 'mine') return q.mine > 0;
+    if (f === 'notmine') return !q.mine;
+    return true;
+  }
   function filtered() {
     const q = $('q').value.trim().toLowerCase();
     const words = q ? q.split(/\s+/) : [];
@@ -108,7 +116,8 @@
       (!state.cat || r.category === state.cat) &&
       (!ng || !r.contains.includes('gluten')) &&
       (!nd || !r.contains.includes('dairy')) &&
-      words.every((w) => haystack(r).includes(w)));
+      words.every((w) => haystack(r).includes(w)) &&
+      ratingOk(r, $('f-rating').value));
     const s = $('sort').value;
     if (s === 'name') list = [...list].sort((a, b) => a.name.localeCompare(b.name));
     if (s === 'new') list = [...list].sort((a, b) => (b.added || '').localeCompare(a.added || ''));
@@ -143,7 +152,29 @@
         ${ratingBadge(r.rating)}
       </div></a>`;
   }
+  // ---------- lately in the family book ----------
+  let recent = null, recentOpen = false;
+  async function renderRecent() {
+    const box = $('recent');
+    const browsing = !state.book && !state.cat && !$('q').value.trim() && !$('f-rating').value && !$('f-gluten').checked && !$('f-dairy').checked;
+    if (!browsing) { box.hidden = true; return; }
+    if (recent === null) { recent = []; try { recent = state.live ? await getJSON('api/recent?limit=12') : []; } catch {} }
+    box.hidden = !recent.length;
+    const what = (x) => ({
+      added: `added <a href="#r-${esc(x.id)}">${esc(x.title)}</a>`,
+      changed: `changed <a href="#r-${esc(x.id)}">${esc(x.title)}</a>${x.text ? ` <span class="hint">“${esc(x.text)}”</span>` : ''}`,
+      note: `left a note on <a href="#r-${esc(x.id)}">${esc(x.title)}</a> <span class="hint">“${esc(x.text.length > 90 ? x.text.slice(0, 88) + '…' : x.text)}”</span>`,
+      rating: `rated <a href="#r-${esc(x.id)}">${esc(x.title)}</a> ${starRow(x.stars)}`,
+      menu: `updated the menu <a href="#m-${esc(x.id)}">${esc(x.title)}</a>`,
+    }[x.type] || '');
+    const shown = recentOpen ? recent : recent.slice(0, 4);
+    $('recent-list').innerHTML = shown.map((x) => `<li><b>${esc(x.name)}</b> ${what(x)} <span class="when">${esc(when(x.at))}</span></li>`).join('');
+    $('recent-more').hidden = recentOpen || recent.length <= 4;
+  }
+  $('recent-more').addEventListener('click', () => { recentOpen = true; renderRecent(); });
+
   function renderList() {
+    renderRecent();
     renderCats();
     const list = filtered();
     $('result-line').textContent = list.length === 1 ? '1 recipe' : list.length + ' recipes';
@@ -402,7 +433,7 @@
   // ---------- events ----------
   $('books').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; state.book = b.dataset.book; state.cat = ''; state.shown = PAGE; if (location.hash) location.hash = ''; else route(); });
   $('cats').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; state.cat = b.dataset.cat; state.shown = PAGE; renderList(); });
-  for (const id of ['f-gluten', 'f-dairy', 'sort']) $(id).addEventListener('change', () => { state.shown = PAGE; renderList(); });
+  for (const id of ['f-gluten', 'f-dairy', 'sort', 'f-rating']) $(id).addEventListener('change', () => { state.shown = PAGE; renderList(); });
   $('q').addEventListener('input', () => { state.shown = PAGE; if (location.hash) { state.listY = 0; location.hash = ''; } else renderList(); });
   $('more').addEventListener('click', () => { state.shown += PAGE; renderList(); });
   addEventListener('hashchange', route);

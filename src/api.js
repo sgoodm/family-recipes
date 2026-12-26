@@ -1,7 +1,7 @@
 // The website's API, for signed-in family members. Recipes themselves are added and
 // changed through each person's Claude; here people can rate them and leave notes.
 import { accessEmail } from './access.js';
-import { getMember, allRecipes, getRecipe, listMembers, saveMember, removeMember, listBooks, addBook, ratingSummary, rateRecipe, addNote, deleteNote, activity, listMenus, getMenu } from './recipes.js';
+import { getMember, allRecipes, getRecipe, listMembers, saveMember, removeMember, listBooks, addBook, ratingSummary, rateRecipe, addNote, deleteNote, activity, listMenus, getMenu, recentActivity } from './recipes.js';
 
 const json = (body, status = 200) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
 
@@ -56,6 +56,7 @@ export async function handleApi(request, env) {
       if (ra[2] === 'notes' && m === 'POST') return json(await addNote(env.DB, id, (await request.json()).text, me), 201);
     } catch (e) { return json({ error: e.message }, 400); }
   }
+  if (path === '/api/recent' && m === 'GET') return json(await recentActivity(env.DB, { days: url.searchParams.get('days') || 60, limit: url.searchParams.get('limit') || 20 }));
   if (path === '/api/menus' && m === 'GET') return json(await listMenus(env.DB));
   const mid = path.match(/^\/api\/menus\/([^/]+)$/);
   if (mid && m === 'GET') {
