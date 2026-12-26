@@ -217,6 +217,29 @@ a.rcard h3 { font-size: 1.0625rem; line-height: 1.35; }
 .box ul { margin: 0; padding-left: 20px; }
 .r-actions { display: flex; gap: 8px 16px; flex-wrap: wrap; align-items: center; margin-top: 24px; }
 
+/* ---------- scaling and cooking mode ---------- */
+.r-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; margin: -8px 0 16px; }
+.scale { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.scale .rate-label { margin-right: 4px; }
+.scale button { font-family: var(--font-ui); font-weight: 700; font-size: .875rem; min-width: 48px; min-height: 40px; padding: 6px 10px; border-radius: 999px;
+  border: 1px solid var(--border); background: var(--card); color: var(--foreground); cursor: pointer; }
+.scale button[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: var(--primary-foreground); }
+.scale button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.ings .amt.scaled { color: var(--primary); }
+.scale-note, .cook-note { margin: -6px 0 16px; }
+body.cooking .bar { position: static; }
+body.cooking .r-family, body.cooking .r-actions, body.cooking .back, body.cooking .r-head .meta { display: none; }
+body.cooking .r-body { font-size: 1.1875rem; line-height: 1.55; }
+body.cooking .ings li, body.cooking .steps li { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+body.cooking .ings li:not(.grp) { padding: 12px 0; }
+body.cooking .steps li { padding-bottom: 20px; }
+body.cooking .steps li::before { width: 32px; height: 32px; font-size: .9375rem; }
+.ings li.done, .steps li.done { opacity: .45; text-decoration: line-through; text-decoration-thickness: 2px; }
+.steps li.done::before { background: var(--muted-foreground); }
+body.printing .r-tools, body.printing .scale-note, body.printing .cook-note { display: none !important; }
+body.printing .ings li.done, body.printing .steps li.done { opacity: 1; text-decoration: none; }
+@media print { .r-tools, .cook-note { display: none !important; } }
+
 /* ---------- connect and family list ---------- */
 .page { max-width: 48rem; }
 .page > h2 { margin-bottom: 8px; }
@@ -369,26 +392,3 @@ body.printing .m-days.one { grid-template-columns: 1fr; }
 body.printing .m-day { border-top: 1px solid #bbb; padding-top: 8px; break-inside: avoid; }
 body.printing .m-items li { padding: 4px 0; }
 body.printing a { color: #000; text-decoration: none; }
-
-/* ---------- scaling and cooking mode ---------- */
-.r-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; margin: -8px 0 16px; }
-.scale { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
-.scale .rate-label { margin-right: 4px; }
-.scale button { font-family: var(--font-ui); font-weight: 700; font-size: .875rem; min-width: 48px; min-height: 40px; padding: 6px 10px; border-radius: 999px;
-  border: 1px solid var(--border); background: var(--card); color: var(--foreground); cursor: pointer; }
-.scale button[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: var(--primary-foreground); }
-.scale button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
-.ings .amt.scaled { color: var(--primary); }
-.scale-note, .cook-note { margin: -6px 0 16px; }
-body.cooking .bar { position: static; }
-body.cooking .r-family, body.cooking .r-actions, body.cooking .back, body.cooking .r-head .meta { display: none; }
-body.cooking .r-body { font-size: 1.1875rem; line-height: 1.55; }
-body.cooking .ings li, body.cooking .steps li { cursor: pointer; -webkit-tap-highlight-color: transparent; }
-body.cooking .ings li:not(.grp) { padding: 12px 0; }
-body.cooking .steps li { padding-bottom: 20px; }
-body.cooking .steps li::before { width: 32px; height: 32px; font-size: .9375rem; }
-.ings li.done, .steps li.done { opacity: .45; text-decoration: line-through; text-decoration-thickness: 2px; }
-.steps li.done::before { background: var(--muted-foreground); }
-body.printing .r-tools, body.printing .scale-note, body.printing .cook-note { display: none !important; }
-body.printing .ings li.done, body.printing .steps li.done { opacity: 1; text-decoration: none; }
-@media print { .r-tools, .cook-note { display: none !important; } }
