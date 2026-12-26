@@ -34,7 +34,12 @@ export async function handleApi(request, env) {
   if (m !== 'GET' && m !== 'DELETE' && !(request.headers.get('content-type') || '').includes('application/json')) return json({ error: 'Send JSON' }, 415);
   if (m === 'DELETE' && request.headers.get('sec-fetch-site') && request.headers.get('sec-fetch-site') !== 'same-origin') return json({ error: 'Not allowed' }, 403);
 
-  if (path === '/api/me' && m === 'GET') return json({ ...me, site: env.SITE_URL || url.origin });
+  if (path === '/api/me' && m === 'GET') {
+    // connected: has this person ever added the Family recipes connector to their Claude?
+    let connected = false;
+    try { connected = (await connections(env, me.email)) > 0; } catch {}
+    return json({ ...me, connected, site: env.SITE_URL || url.origin });
+  }
   if (path === '/api/recipes' && m === 'GET') {
     const [list, ratings] = await Promise.all([allRecipes(env.DB), ratingSummary(env.DB, me.email)]);
     for (const r of list) r.rating = ratings.get(r.id) || { avg: 0, n: 0, mine: 0 };

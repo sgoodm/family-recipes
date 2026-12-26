@@ -257,6 +257,24 @@
   const readTicks = (id) => { try { return JSON.parse(sessionStorage.getItem(ticksKey(id))) || []; } catch { return []; } };
   const saveTicks = (id, t) => { try { sessionStorage.setItem(ticksKey(id), JSON.stringify(t)); } catch {} };
 
+  // ---------- header: Open with Claude ----------
+  // Someone who has connected their Claude gets "Open with Claude": a new chat that already
+  // asks about the recipe on screen (or the book in general). Until then it's "Add with Claude",
+  // the steps for connecting, which stay linked from the footer afterwards.
+  function claudeNav() {
+    const a = $('nav-add'), connected = !!state.me?.connected;
+    $('foot-add').hidden = !connected;
+    if (!connected) { a.href = '#connect'; a.textContent = 'Add with Claude'; a.removeAttribute('target'); return; }
+    const h = decodeURIComponent(location.hash.slice(1));
+    const r = h.startsWith('r-') && state.recipes.find((x) => x.id === h.slice(2));
+    const q = r
+      ? `Open "${r.name}" from our Family recipes book (recipe id ${r.id}). ${state.cooking === r.id ? 'I’m cooking it now, so keep answers short.' : ''}`.trim()
+      : 'Let’s use our Family recipes book.';
+    a.href = 'https://claude.ai/new?q=' + encodeURIComponent(q);
+    a.target = '_blank'; a.rel = 'noopener';
+    a.innerHTML = 'Open with Claude <span aria-hidden="true">↗</span><span class="sr"> (opens a new tab)</span>';
+  }
+
   // ---------- one recipe ----------
   function renderRecipe(id) {
     const r = state.recipes.find((x) => x.id === id);
@@ -369,7 +387,7 @@
     if (sc) { state.scale = Number(sc.dataset.scale); return renderRecipe(r.id); }
     if (e.target.closest('#cook-toggle')) {
       if (state.cooking === r.id) stopCooking(); else state.cooking = r.id;
-      renderRecipe(r.id);
+      renderRecipe(r.id); claudeNav();
       return scrollTo(0, $('view-recipe').querySelector('.r-tools').offsetTop - 70);
     }
     const tick = state.cooking === r.id && e.target.closest('[data-tick]');
@@ -581,6 +599,7 @@
     else if (h === 'connect') { show('connect'); renderConnect(); scrollTo(0, 0); arrive('Add recipes with Claude'); }
     else if (h === 'people') { show('people'); renderPeople(); scrollTo(0, 0); arrive('Family list'); }
     else { show('list'); renderList(); requestAnimationFrame(() => scrollTo(0, state.listY)); arrive(''); }
+    claudeNav();
   }
 
   // ---------- events ----------

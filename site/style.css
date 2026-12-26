@@ -228,7 +228,7 @@ a.rcard h3 { font-size: 1.0625rem; line-height: 1.35; }
 .ings .amt.scaled { color: var(--primary); }
 .scale-note, .cook-note { margin: -6px 0 16px; }
 body.cooking .bar { position: static; }
-body.cooking .r-family, body.cooking .r-actions, body.cooking .back, body.cooking .r-head .meta { display: none; }
+body.cooking .r-actions, body.cooking .back, body.cooking .r-head .meta { display: none; }
 body.cooking .r-body { font-size: 1.1875rem; line-height: 1.55; }
 body.cooking .ings li, body.cooking .steps li { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 body.cooking .ings li:not(.grp) { padding: 12px 0; }
@@ -417,3 +417,6 @@ h2[tabindex="-1"]:focus { outline: none; }
 h2[tabindex="-1"]:focus-visible { outline: 2px solid var(--ring); outline-offset: 4px; border-radius: 4px; }
 /* Counts on the selected book or category pill keep full contrast. */
 .books button[aria-pressed="true"] small, .chips button[aria-pressed="true"] small { opacity: 1; }
+
+body.cooking .r-family { margin-top: 24px; }
+.foot a { color: var(--gold-light); }
