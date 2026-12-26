@@ -346,6 +346,7 @@
 
   // ---------- family list ----------
   async function renderPeople() {
+    renderBackups();
     $('book-list').innerHTML = books().map((b) => `<option value="${esc(b)}">`).join('');
     $('b-current').textContent = books().join(' · ');
     let rows = [];
@@ -427,7 +428,7 @@
     else if (h.startsWith('m-')) { show('menu'); renderMenu(h.slice(2)); scrollTo(0, 0); }
     else if (h === 'menus') { show('menus'); renderMenus(); scrollTo(0, 0); }
     else if (h === 'connect') { show('connect'); renderConnect(); scrollTo(0, 0); }
-    else if (h === 'people') { show('people'); renderPeople(); renderBackups(); scrollTo(0, 0); }
+    else if (h === 'people') { show('people'); renderPeople(); scrollTo(0, 0); }
     else { show('list'); renderList(); requestAnimationFrame(() => scrollTo(0, state.listY)); }
   }
 
