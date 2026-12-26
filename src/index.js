@@ -18,7 +18,12 @@ const site = {
     if (pathname.startsWith('/api/')) return handleApi(request, env);
     // The site's files are behind Cloudflare Access too; this is a second lock.
     if (!(await accessEmail(request, env))) return new Response('Sign in through the family recipe book address.', { status: 401 });
-    return env.ASSETS.fetch(request);
+    // Never let the browser reuse a saved copy without asking: each reuse is checked here,
+    // so a signed-out visitor is sent to the Cloudflare login instead of an empty page.
+    const res = await env.ASSETS.fetch(request);
+    const out = new Response(res.body, res);
+    out.headers.set('cache-control', 'private, no-cache');
+    return out;
   },
 };
 
