@@ -42,6 +42,11 @@
 
 <main class="wrap" id="main" tabindex="-1">
   <section id="view-list">
+    <div class="card recent" id="recent" hidden>
+      <h2 class="recent-h">Lately in the family book</h2>
+      <ul class="recent-list" id="recent-list"></ul>
+      <button class="linkish" id="recent-more" type="button" hidden>Show more</button>
+    </div>
     <div class="filters">
       <div class="chips scroller" id="cats" aria-label="Categories"></div>
       <div class="toggles">
@@ -54,6 +59,14 @@
           <option value="new">Newest first</option>
           <option value="quick">Quickest first</option>
           <option value="rated">Best rated</option>
+        </select>
+        <label class="sr" for="f-rating">Ratings</label>
+        <select id="f-rating">
+          <option value="">Any rating</option>
+          <option value="4">Rated 4★ and up</option>
+          <option value="untested">Untested</option>
+          <option value="mine">I’ve rated</option>
+          <option value="notmine">I haven’t rated</option>
         </select>
       </div>
     </div>
