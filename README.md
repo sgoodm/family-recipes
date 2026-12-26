@@ -18,6 +18,7 @@ One Cloudflare Worker serves it all:
 | `/mcp` | The Family recipes connector, the one way Claude reads and writes | Claude, with a token tied to one family member |
 | `/authorize` | The one-time "Connect your Claude?" page | Family members, after sign-in |
 | `/oauth/*`, `/.well-known/*` | The connector's sign-in handshake (OAuth 2.1, PKCE) | Claude |
+| `/s/<link>` | One recipe a family member chose to share outside the family (the recipe and its own notes; not who added it, ratings or family comments) | Anyone with that link, until someone in the family turns it off |
 
 Pieces and cost:
 
@@ -61,7 +62,7 @@ Nothing needs to run on your own computer. On its first request the Worker creat
 
 6. **(you)** Zero Trust → set up a team (free plan; Cloudflare may ask for a card even on the free plan). Then Integrations → Identity providers → **Add new identity provider** → **One-time PIN** (new teams don't get it automatically).
 7. **(you)** Access → Applications → **Self-hosted** app for the site's address, path empty (the whole site). Policy: **Allow**, selector **Everyone** (the site's own family list decides who gets in; Access only proves the email). Copy the **Application Audience (AUD) tag**. Set its **Session Duration** to **1 month** (the default is 24 hours, which means relatives type a new code every day).
-8. **(you)** A second **Self-hosted** app on the same address with three paths, `mcp`, `oauth` and `.well-known`, and a **Bypass**, **Everyone** policy. Claude must reach these without the emailed code; they are protected by the connector's own tokens.
+8. **(you)** A second **Self-hosted** app on the same address with three paths, `mcp`, `oauth` and `.well-known`, and a **Bypass**, **Everyone** policy. Claude must reach these without the emailed code; they are protected by the connector's own tokens. Add a fourth path, `s`, so share links open without signing in; each one only works while its link is on.
 9. Fill in `SITE_URL`, `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD` and `ADMIN_EMAILS` in `wrangler.jsonc` and push; the site redeploys.
 10. Sign in to the site, open **Family list**, and add everyone, with each person's household and the book their Claude should add to.
 11. Each person opens **Add recipes with Claude** on the site and follows the steps there. In short: on a computer, open https://claude.ai/customize/connectors, press **Add custom connector**, name it Family recipes, paste `SITE_URL/mcp`, press **Add**, then **Connect** and sign in with the emailed code. The phone apps can use a connector but can't add one. On a Team or Enterprise Claude account only the owner can add custom connectors; the Free plan allows one.

@@ -2,7 +2,7 @@
 // database as JSON, kept for 35 days, and admins can download any copy (or a fresh
 // one) from the Family list page. Cloudflare's own D1 Time Travel also keeps 7 days,
 // but restoring from it needs the command line.
-const TABLES = ['recipes', 'recipe_versions', 'members', 'books', 'ratings', 'notes', 'changes', 'menus', 'menu_items'];
+const TABLES = ['recipes', 'recipe_versions', 'members', 'books', 'ratings', 'notes', 'changes', 'menus', 'menu_items', 'shares'];
 const KEEP_DAYS = 35;
 const PREFIX = 'backup:'; // stored beside the connector's sign-in records, under its own prefix
 

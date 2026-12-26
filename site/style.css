@@ -420,3 +420,13 @@ h2[tabindex="-1"]:focus-visible { outline: 2px solid var(--ring); outline-offset
 
 body.cooking .r-family { margin-top: 24px; }
 .foot a { color: var(--gold-light); }
+
+/* ---------- links and sharing ---------- */
+.r-actions-hint { margin-top: 8px; }
+.share-box { margin-top: 16px; max-width: 720px; }
+.share-box h3 { margin-top: 0; }
+.share-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.share-row input { flex: 1 1 260px; min-width: 0; font: inherit; font-size: .9375rem; padding: 8px 10px; border: 1px solid var(--input); border-radius: var(--radius); background: var(--card); color: var(--foreground); }
+body.cooking .share-box, body.cooking .r-actions-hint { display: none !important; }
+@media print { .share-box, .r-actions-hint { display: none !important; } }
+body.printing .share-box, body.printing .r-actions-hint { display: none !important; }

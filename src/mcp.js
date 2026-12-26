@@ -60,7 +60,7 @@ function card(r, site, act) {
     r.contains?.length ? `Contains: ${r.contains.join(', ')}` : '',
     r.source ? `From: ${r.source}` : '',
     r.addedBy ? `Added by: ${r.addedBy}` : '',
-    `Link: ${site}/#r-${r.id}`,
+    `Link: ${site}/?r=${encodeURIComponent(r.id)}`,
     '', '## Ingredients', ...ings,
     '', '## Steps', ...r.method.map((s, n) => `${n + 1}. ${s}`),
     r.notes?.length ? '\n## Notes\n' + r.notes.map((x) => '- ' + x).join('\n') : '',
@@ -157,7 +157,7 @@ function buildServer(env, member) {
     }
     try {
       const r = await addRecipe(db, input, member);
-      return ok(`Saved "${r.name}" to ${r.book} / ${r.category}.\nid: ${r.id}\nLink: ${site}/#r-${r.id}`);
+      return ok(`Saved "${r.name}" to ${r.book} / ${r.category}.\nid: ${r.id}\nLink: ${site}/?r=${encodeURIComponent(r.id)}`);
     } catch (e) { return fail('Not saved: ' + e.message); }
   });
 
@@ -175,7 +175,7 @@ function buildServer(env, member) {
     if (!Object.keys(changes).length) return fail('Nothing to change was sent.');
     try {
       const r = await updateRecipe(db, id, changes, member, reason);
-      return ok(`Updated "${r.name}". Recorded as changed by ${member.name}${reason ? ' (' + reason + ')' : ''}:\n${r.details.map((d) => '- ' + d).join('\n')}\nLink: ${site}/#r-${r.id}`);
+      return ok(`Updated "${r.name}". Recorded as changed by ${member.name}${reason ? ' (' + reason + ')' : ''}:\n${r.details.map((d) => '- ' + d).join('\n')}\nLink: ${site}/?r=${encodeURIComponent(r.id)}`);
     } catch (e) { return fail('Not changed: ' + e.message); }
   });
 
@@ -187,7 +187,7 @@ function buildServer(env, member) {
   }, async ({ id, text }) => {
     try {
       await addNote(db, id, text, member);
-      return ok(`Note added to ${id} as ${member.name}.\nLink: ${site}/#r-${id}`);
+      return ok(`Note added to ${id} as ${member.name}.\nLink: ${site}/?r=${encodeURIComponent(id)}`);
     } catch (e) { return fail('Not added: ' + e.message); }
   });
 
@@ -205,7 +205,7 @@ function buildServer(env, member) {
 
   const menuText = (m) => [
     `# ${m.name}`, `id: ${m.id} · made by ${m.createdBy}${m.updatedBy !== m.createdBy ? `, last changed by ${m.updatedBy}` : ''} · ${m.updatedAt.slice(0, 10)}`,
-    m.description, `Link: ${site}/#m-${m.id}`, '',
+    m.description, `Link: ${site}/?m=${encodeURIComponent(m.id)}`, '',
     ...m.items.map((i) => `- ${[i.day, i.meal].filter(Boolean).join(', ')}${i.day || i.meal ? ': ' : ''}${i.recipeId ? `${i.recipeName || '(recipe no longer in the book)'} [id: ${i.recipeId}]` : i.text}${i.note ? ` (${i.note})` : ''}`),
   ].filter((x) => x !== '').join('\n');
 

@@ -44,7 +44,10 @@
       }
       if (r && r.ok && (r.headers.get('content-type') || '').includes('json')) {
         state.me = await r.json(); state.live = true;
-        if (location.search.includes('signin=')) history.replaceState(null, '', location.pathname + location.hash);
+        // Arriving from a family link (?r=) or back from signing in: open that recipe.
+        const want = linkTarget();
+        if (want && !location.hash) history.replaceState(null, '', location.pathname + '?' + want.k + '=' + encodeURIComponent(want.id) + '#' + want.k + '-' + encodeURIComponent(want.id));
+        else if (location.search.includes('signin=')) history.replaceState(null, '', location.pathname + location.hash);
         return;
       }
       state.live = false;
@@ -74,6 +77,10 @@
       if (state.live) return send('api/recipes/' + encodeURIComponent(id) + '/notes', 'POST', { text });
       const d = local.read(); (d.notes[id] ||= []).unshift({ id: Date.now(), name: 'Preview visitor', text, at: new Date().toISOString().slice(0, 19).replace('T', ' '), mine: true }); local.write(d);
     },
+    // Share links (live site only): one recipe, open to anyone with the link.
+    getShare: (id) => getJSON('api/recipes/' + encodeURIComponent(id) + '/share'),
+    share: (id) => send('api/recipes/' + encodeURIComponent(id) + '/share', 'POST', {}),
+    unshare: (id) => getJSON('api/recipes/' + encodeURIComponent(id) + '/share', { method: 'DELETE' }),
     async deleteNote(id, noteId) {
       if (state.live) return getJSON('api/notes/' + noteId, { method: 'DELETE' });
       const d = local.read(); d.notes[id] = (d.notes[id] || []).filter((n) => n.id !== noteId); local.write(d);
@@ -321,6 +328,11 @@
       </div>
       <div class="r-actions">
         <button class="btn" data-print>Print</button>
+        <button class="btn" type="button" id="copy-link">Copy link</button>
+        ${state.live ? '<button class="btn" type="button" id="share-out" aria-expanded="false" aria-controls="share-box">Share outside the family</button>' : ''}
+      </div>
+      <div class="card panel share-box" id="share-box" hidden></div>
+      <div class="r-actions r-actions-hint">
         <span class="hint">To change the recipe itself, ask your Claude and say what to change and who suggested it, like “Mike says this needs 150 g of flour, not 135.” The change shows below with your name.</span>
       </div>
       <div class="r-family">
@@ -396,6 +408,11 @@
       saveTicks(r.id, [...$('view-recipe').querySelectorAll('[data-tick].done')].map((x) => x.dataset.tick));
       return;
     }
+    if (e.target.closest('#copy-link')) return copyText(e.target.closest('#copy-link'), recipeLink(r.id), 'Copy link');
+    if (e.target.closest('#share-out')) return toggleShare(r);
+    if (e.target.closest('#share-make')) return makeShare(r);
+    if (e.target.closest('#share-copy')) return copyText($('share-copy'), $('share-url').value, 'Copy');
+    if (e.target.closest('#share-stop')) return stopShare(r);
     const st = e.target.closest('[data-stars]');
     if (st) return setRating(r, Number(st.dataset.stars));
     if (e.target.closest('#rt-clear')) return setRating(r, 0);
@@ -414,6 +431,45 @@
     $('n-err').textContent = '';
     try { await api.addNote(r.id, text); $('n-text').value = ''; loadActivity(r); } catch (err) { $('n-err').textContent = 'Couldn’t add the note: ' + err.message; }
   });
+
+  // ---------- links and sharing ----------
+  // A family link uses ?r= rather than #r- because the part after # is lost on the way
+  // through the Cloudflare sign-in; the page turns ?r= back into the recipe.
+  const recipeLink = (id) => siteUrl() + '/?r=' + encodeURIComponent(id);
+  async function copyText(btn, text, label) {
+    try { await navigator.clipboard.writeText(text); btn.textContent = 'Copied'; }
+    catch { prompt('Copy this link:', text); }
+    setTimeout(() => (btn.textContent = label), 2000);
+  }
+  const shareUrl = (token) => siteUrl() + '/s/' + token;
+  async function toggleShare(r) {
+    const box = $('share-box'), btn = $('share-out');
+    if (!box.hidden) { box.hidden = true; btn.setAttribute('aria-expanded', 'false'); return; }
+    box.hidden = false; btn.setAttribute('aria-expanded', 'true');
+    box.innerHTML = '<p class="hint">Loading…</p>';
+    let s = null;
+    try { s = await api.getShare(r.id); } catch (e) { box.innerHTML = `<p class="err">Couldn’t check for a share link (${esc(e.message)}).</p>`; return; }
+    renderShare(r, s);
+  }
+  function renderShare(r, s) {
+    const box = $('share-box');
+    box.innerHTML = `<h3>Share outside the family</h3>` + (s
+      ? `<p>Anyone with this link can see this recipe without signing in. They see the recipe and its own notes, but not who added it, ratings, or family comments.</p>
+         <div class="share-row"><label class="sr" for="share-url">Share link</label><input id="share-url" readonly value="${esc(shareUrl(s.token))}" onfocus="this.select()">
+           <button class="btn btn-primary btn-sm" type="button" id="share-copy">Copy</button></div>
+         <p class="hint">Made by ${esc(s.by)} ${esc(when(s.created_at))}. <button class="linkish" type="button" id="share-stop">Turn this link off</button></p>`
+      : `<p>Make a link that opens just this recipe for a friend, without signing in. They see the recipe and its own notes, but not who added it, ratings, or family comments. Anyone in the family can turn the link off later.</p>
+         <p><button class="btn btn-primary btn-sm" type="button" id="share-make">Make a share link</button></p>`)
+      + '<p class="err" id="share-err" aria-live="polite"></p>';
+  }
+  async function makeShare(r) {
+    try { renderShare(r, await api.share(r.id)); $('share-copy').focus(); } catch (e) { $('share-err').textContent = 'Couldn’t make the link: ' + e.message; }
+  }
+  async function stopShare(r) {
+    const b = $('share-stop');
+    if (b.dataset.confirm !== '1') { b.dataset.confirm = '1'; b.textContent = 'Press again to turn it off'; return; }
+    try { await api.unshare(r.id); renderShare(r, null); } catch (e) { $('share-err').textContent = e.message; }
+  }
 
   // ---------- menus ----------
   function renderMenuLine() {
@@ -592,6 +648,10 @@
   function route() {
     renderBooks();
     const h = decodeURIComponent(location.hash.slice(1));
+    // Keep ?r= in the address bar in step with the recipe on screen, so a link copied
+    // from the address bar still opens the recipe after someone signs in.
+    const want = /^[rm]-/.test(h) ? '?' + h[0] + '=' + encodeURIComponent(h.slice(2)) : '';
+    if (location.search !== want) history.replaceState(history.state, '', location.pathname + want + location.hash);
     if (!$('view-list').hidden && h) state.listY = scrollY;
     if (h.startsWith('r-')) { show('recipe'); renderRecipe(h.slice(2)); scrollTo(0, 0); arrive(state.recipes.find((x) => x.id === h.slice(2))?.name); }
     else if (h.startsWith('m-')) { show('menu'); renderMenu(h.slice(2)); scrollTo(0, 0); }
@@ -611,6 +671,12 @@
   addEventListener('hashchange', route);
 
   // ---------- signing in ----------
+  // Links to one recipe (?r=) or menu (?m=), which survive the sign-in where #r- doesn't.
+  function linkTarget() {
+    const q = new URLSearchParams(location.search);
+    for (const k of ['r', 'm']) if (q.get(k)) return { k, id: q.get(k) };
+    return null;
+  }
   // A fresh page load goes through Cloudflare Access, which shows its login. If that
   // somehow brings us straight back here still signed out, stop and offer a link instead.
   function goSignIn() {
@@ -619,7 +685,9 @@
     try { last = Number(sessionStorage.getItem('fr-signin')) || 0; } catch {}
     if (Date.now() - last < 60000) { state.signingIn = false; state.blocked = { status: 401, email: '' }; return; }
     try { sessionStorage.setItem('fr-signin', String(Date.now())); } catch {}
-    location.replace(location.pathname + '?signin=' + Date.now() + location.hash);
+    const h = decodeURIComponent(location.hash.slice(1));
+    const t = /^[rm]-/.test(h) ? { k: h[0], id: h.slice(2) } : linkTarget();
+    location.replace(location.pathname + '?' + (t ? t.k + '=' + encodeURIComponent(t.id) + '&' : '') + 'signin=' + Date.now());
   }
   // Coming back to a page the browser kept in memory: check the sign-in again.
   addEventListener('pageshow', (e) => { if (e.persisted && state.live) api.init().then(() => { if (state.blocked) showBlocked(state.blocked); }); });
@@ -652,6 +720,25 @@
     document.title = 'Family recipe book';
   }
 
+  // ---------- staying fresh ----------
+  // Phones keep a tab open for days. Coming back to it fetches the list again, so a recipe
+  // someone's Claude added in the meantime shows up in the list and in search.
+  async function refresh() {
+    if (!state.live || !state.loadedAt || Date.now() - state.loadedAt < 30000) return;
+    state.loadedAt = Date.now();
+    try {
+      const [list, menus] = await Promise.all([api.load(), api.menus().catch(() => state.menus)]);
+      const added = list.length !== state.recipes.length;
+      state.recipes = list; state.menus = menus;
+      renderMenuLine(); renderBooks();
+      $('count-line').textContent = state.recipes.length + ' family recipes, one place to find them';
+      if (!$('view-list').hidden && (added || document.activeElement?.id !== 'q')) renderList();
+      else if (!$('view-recipe').hidden && !$('view-recipe').querySelector('.r-sheet')) route();
+    } catch {}
+  }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refresh(); });
+  addEventListener('focus', refresh);
+
   // ---------- start ----------
   (async () => {
     $('grid').innerHTML = '<p>Loading recipes…</p>';
@@ -668,14 +755,17 @@
       const fresh = await Promise.all([api.load(), api.books().catch(() => []), api.menus().catch(() => [])]);
       [state.recipes, state.bookList, state.menus] = fresh;
       renderMenuLine();
+      state.loadedAt = Date.now();
       if (cached?.length) {
         $('count-line').textContent = state.recipes.length + ' family recipes, one place to find them';
         renderBooks();
         if (!$('view-list').hidden) renderList();
+        else if (!$('view-recipe').querySelector('.r-sheet')) route(); // a recipe newer than the saved copy
         return;
       }
       $('count-line').textContent = state.recipes.length + ' family recipes, one place to find them';
     } catch {
+      state.loadedAt = Date.now();
       if (cached?.length) return; // keep showing the saved copy
       $('grid').innerHTML = '<p class="err">Couldn’t load the recipes. Try reloading.</p>';
       return;
