@@ -94,3 +94,14 @@ CREATE TABLE IF NOT EXISTS menu_items (
   note      TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS menu_items_menu ON menu_items(menu_id, position);
+
+-- Share links: one recipe that anyone with the link can open without signing in (/s/<token>).
+-- Only the recipe itself is shown there, never family names, ratings or notes.
+CREATE TABLE IF NOT EXISTS shares (
+  token      TEXT PRIMARY KEY,
+  recipe_id  TEXT NOT NULL,
+  created_by TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  revoked    INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS shares_recipe ON shares(recipe_id, revoked);

@@ -1,6 +1,7 @@
 // One Cloudflare Worker serves the family recipe book:
 //   /                 the website (files in site/), for signed-in family members
 //   /api/*            the website's data
+//   /s/<link>         one recipe a family member shared outside the family (no sign-in)
 //   /mcp              the "Family recipes" connector that each person adds to their Claude
 //   /authorize, /oauth/*, /.well-known/*   the sign-in handshake for that connector
 import { OAuthProvider } from '@cloudflare/workers-oauth-provider';
@@ -10,12 +11,15 @@ import { handleApi } from './api.js';
 import { accessEmail } from './access.js';
 import { ensureReady } from './setup.js';
 import { saveSnapshot } from './backup.js';
+import { sharePage } from './share.js';
 
 const site = {
   async fetch(request, env) {
     const { pathname } = new URL(request.url);
     if (pathname === '/authorize') return handleAuthorize(request, env);
     if (pathname.startsWith('/api/')) return handleApi(request, env);
+    // A recipe someone chose to share outside the family: open to anyone with the link.
+    if (pathname.startsWith('/s/') && request.method === 'GET') return sharePage(env.DB, pathname.slice(3));
     // The site's files are behind Cloudflare Access too; this is a second lock.
     if (!(await accessEmail(request, env))) return new Response('Sign in through the family recipe book address.', { status: 401 });
     // Never let the browser reuse a saved copy without asking: each reuse is checked here,

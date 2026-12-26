@@ -5,6 +5,8 @@ import { getMember, allRecipes, getRecipe, listMembers, saveMember, removeMember
 
 const json = (body, status = 200) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
 
+import { createShare, getShare, revokeShares } from './share.js';
+
 // Backups live in their own module.
 import { exportAll, listSnapshots, getSnapshot } from './backup.js';
 
@@ -54,6 +56,15 @@ export async function handleApi(request, env) {
   if (rid && m === 'GET') {
     const r = await getRecipe(env.DB, decodeURIComponent(rid[1]));
     return r ? json(r) : json({ error: 'Not found' }, 404);
+  }
+  const sh = path.match(/^\/api\/recipes\/([^/]+)\/share$/);
+  if (sh) {
+    const id = decodeURIComponent(sh[1]);
+    try {
+      if (m === 'GET') return json(await getShare(env.DB, id));
+      if (m === 'POST') { await createShare(env.DB, id, me); return json(await getShare(env.DB, id), 201); }
+      if (m === 'DELETE') { await revokeShares(env.DB, id); return json({ ok: true }); }
+    } catch (e) { return json({ error: e.message }, 400); }
   }
   const ra = path.match(/^\/api\/recipes\/([^/]+)\/(activity|rating|notes)$/);
   if (ra) {
