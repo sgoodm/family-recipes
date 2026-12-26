@@ -133,6 +133,15 @@
         </div>
       </form>
       <p class="err" id="p-err" aria-live="polite"></p>
+      <div class="invite" id="invite" hidden>
+        <h4 id="invite-h">Send them this</h4>
+        <textarea id="invite-text" rows="6" readonly aria-labelledby="invite-h"></textarea>
+        <div class="copyrow">
+          <button class="btn btn-primary btn-sm" id="invite-copy" type="button">Copy message</button>
+          <a class="btn btn-outline btn-sm" id="invite-mail" href="#">Open in my email</a>
+          <button class="linkish" id="invite-close" type="button">Close</button>
+        </div>
+      </div>
       <table class="stack">
         <thead><tr><th scope="col">Name</th><th scope="col">Email</th><th scope="col">Household</th><th scope="col">Book</th><th scope="col">Claudes</th><th scope="col"><span class="sr">Actions</span></th></tr></thead>
         <tbody id="p-rows"></tbody>
@@ -146,6 +155,12 @@
         <div class="actions"><button class="btn" type="submit">Add book</button></div>
       </form>
       <p class="err" id="b-err" aria-live="polite"></p>
+    </div>
+    <div class="card panel">
+      <h3>Backups</h3>
+      <p class="hint">The site saves a full copy of every recipe, note, rating, menu and the family list each morning, and keeps 35 days of copies. Download one to keep somewhere safe. If something ever goes wrong, give the file to Claude to put back.</p>
+      <div class="copyrow"><a class="btn btn-sm" href="api/backups/now" download>Download everything now</a></div>
+      <ul class="backups" id="bk-list"></ul>
     </div>
   </section>
 </main>

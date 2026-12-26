@@ -60,7 +60,7 @@ Nothing needs to run on your own computer. On its first request the Worker creat
 5. Opening the site once creates the tables and loads the recipes (it will say to sign in until Access is set up; that's fine).
 
 6. **(you)** Zero Trust → set up a team (free plan; Cloudflare may ask for a card even on the free plan). Then Integrations → Identity providers → **Add new identity provider** → **One-time PIN** (new teams don't get it automatically).
-7. **(you)** Access → Applications → **Self-hosted** app for the site's address, path empty (the whole site). Policy: **Allow**, selector **Everyone** (the site's own family list decides who gets in; Access only proves the email). Copy the **Application Audience (AUD) tag**.
+7. **(you)** Access → Applications → **Self-hosted** app for the site's address, path empty (the whole site). Policy: **Allow**, selector **Everyone** (the site's own family list decides who gets in; Access only proves the email). Copy the **Application Audience (AUD) tag**. Set its **Session Duration** to **1 month** (the default is 24 hours, which means relatives type a new code every day).
 8. **(you)** A second **Self-hosted** app on the same address with three paths, `mcp`, `oauth` and `.well-known`, and a **Bypass**, **Everyone** policy. Claude must reach these without the emailed code; they are protected by the connector's own tokens.
 9. Fill in `SITE_URL`, `ACCESS_TEAM_DOMAIN`, `ACCESS_AUD` and `ADMIN_EMAILS` in `wrangler.jsonc` and push; the site redeploys.
 10. Sign in to the site, open **Family list**, and add everyone, with each person's household and the book their Claude should add to.
@@ -86,3 +86,8 @@ npx wrangler dev        # creates and fills the local database on the first requ
  "contains":["gluten","dairy"],"source":"Family recipe (typed)","added":"2026-11-04","addedBy":"Mike"}
 ```
 `contains` lists only gluten and dairy. Each household keeps its own swaps and dislikes in its own Claude.
+
+## Backups
+
+Every morning at 08:00 UTC the Worker saves a full JSON copy of the database (recipes, past versions, notes, ratings, change history, menus, books and the family list) and keeps 35 days of copies in the `OAUTH_KV` namespace under `backup:` keys. Admins can download any copy, or a fresh one, under **Family list → Backups**. Cloudflare's D1 Time Travel also keeps 7 days of history on the free plan, but restoring from it needs the command line.
+

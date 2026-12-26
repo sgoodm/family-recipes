@@ -9,6 +9,7 @@ import { handleAuthorize } from './authorize.js';
 import { handleApi } from './api.js';
 import { accessEmail } from './access.js';
 import { ensureReady } from './setup.js';
+import { saveSnapshot } from './backup.js';
 
 const site = {
   async fetch(request, env) {
@@ -44,5 +45,9 @@ export default {
   async fetch(request, env, ctx) {
     await ensureReady(env);
     return getProvider(env).fetch(request, env, ctx);
+  },
+  // Daily backup (the schedule is in wrangler.jsonc under "triggers").
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(ensureReady(env).then(() => saveSnapshot(env)));
   },
 };
