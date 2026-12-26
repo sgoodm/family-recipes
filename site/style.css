@@ -282,6 +282,16 @@ body.has-hero .bar { border-bottom-color: transparent; }
 .hint.sub { display: block; margin-top: 6px; }
 .panel > .hint { margin: 0 0 14px; }
 
+/* ---------- lately in the family book ---------- */
+.recent { padding: 16px 20px; margin-bottom: 20px; }
+.recent-h { font-size: 1.0625rem; margin: 0 0 6px; }
+.recent-list { list-style: none; margin: 0; padding: 0; }
+.recent-list li { padding: 7px 0; border-bottom: 1px solid var(--border); line-height: 1.45; }
+.recent-list li:last-child { border-bottom: 0; }
+.recent-list .when { color: var(--muted-foreground); font-size: .8125rem; white-space: nowrap; margin-left: 4px; }
+.recent-list .stars { font-size: .875rem; }
+#recent-more { margin-top: 4px; }
+
 /* ---------- ratings ---------- */
 .score { font-family: var(--font-ui); font-weight: 700; font-size: .8125rem; color: var(--eyebrow); white-space: nowrap; }
 .score small { font-weight: 400; color: var(--muted-foreground); margin-left: 2px; }
@@ -369,13 +379,3 @@ body.printing .m-days.one { grid-template-columns: 1fr; }
 body.printing .m-day { border-top: 1px solid #bbb; padding-top: 8px; break-inside: avoid; }
 body.printing .m-items li { padding: 4px 0; }
 body.printing a { color: #000; text-decoration: none; }
-
-/* ---------- lately in the family book ---------- */
-.recent { padding: 16px 20px; margin-bottom: 20px; }
-.recent-h { font-size: 1.0625rem; margin: 0 0 6px; }
-.recent-list { list-style: none; margin: 0; padding: 0; }
-.recent-list li { padding: 7px 0; border-bottom: 1px solid var(--border); line-height: 1.45; }
-.recent-list li:last-child { border-bottom: 0; }
-.recent-list .when { color: var(--muted-foreground); font-size: .8125rem; white-space: nowrap; margin-left: 4px; }
-.recent-list .stars { font-size: .875rem; }
-#recent-more { margin-top: 4px; }
