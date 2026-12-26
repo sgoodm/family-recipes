@@ -27,8 +27,27 @@
 
   const send = (url, method, body) => getJSON(url, { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
   const api = {
+    // Live site: /api/me answers with JSON. Preview (no Worker behind the page): it doesn't.
+    // A refusal from the live site is shown as such, never as the preview.
     async init() {
-      try { state.me = await getJSON('api/me'); state.live = true; } catch { state.live = false; }
+      let r = null;
+      try { r = await fetch('api/me', { redirect: 'manual', cache: 'no-store' }); } catch {}
+      // Cloudflare Access answers a signed-out visitor with a redirect to its login page.
+      // That happens when a phone or browser reopens a saved copy of this page: go to the login.
+      if (r && (r.type === 'opaqueredirect' || (r.status >= 300 && r.status < 400))) return goSignIn();
+      if (r && (r.status === 401 || r.status === 403)) {
+        let body = {};
+        try { body = await r.json(); } catch {}
+        state.live = true;
+        state.blocked = { status: r.status, email: body.email || '' };
+        return;
+      }
+      if (r && r.ok && (r.headers.get('content-type') || '').includes('json')) {
+        state.me = await r.json(); state.live = true;
+        if (location.search.includes('signin=')) history.replaceState(null, '', location.pathname + location.hash);
+        return;
+      }
+      state.live = false;
     },
     cacheKey: () => 'fr-cache:' + (state.me?.email || ''),
     cached() { try { return JSON.parse(localStorage.getItem(api.cacheKey())); } catch { return null; } },
@@ -572,10 +591,54 @@
   $('more').addEventListener('click', () => { state.shown += PAGE; renderList(); });
   addEventListener('hashchange', route);
 
+  // ---------- signing in ----------
+  // A fresh page load goes through Cloudflare Access, which shows its login. If that
+  // somehow brings us straight back here still signed out, stop and offer a link instead.
+  function goSignIn() {
+    state.signingIn = true;
+    let last = 0;
+    try { last = Number(sessionStorage.getItem('fr-signin')) || 0; } catch {}
+    if (Date.now() - last < 60000) { state.signingIn = false; state.blocked = { status: 401, email: '' }; return; }
+    try { sessionStorage.setItem('fr-signin', String(Date.now())); } catch {}
+    location.replace(location.pathname + '?signin=' + Date.now() + location.hash);
+  }
+  // Coming back to a page the browser kept in memory: check the sign-in again.
+  addEventListener('pageshow', (e) => { if (e.persisted && state.live) api.init().then(() => { if (state.blocked) showBlocked(state.blocked); }); });
+
+  // ---------- signed in, but not let in ----------
+  function showBlocked({ status, email }) {
+    $('hero').hidden = true;
+    $('preview-banner').hidden = true;
+    $('nav-add').hidden = true;
+    $('nav-people').hidden = true;
+    for (const v of ['list', 'recipe', 'connect', 'people', 'menus', 'menu']) $('view-' + v).hidden = true;
+    const box = document.createElement('section');
+    box.className = 'page';
+    box.innerHTML = status === 403
+      ? `<h2>You’re not on the family list yet</h2>
+         <div class="card panel">
+           <p>You signed in as <b>${esc(email || 'this email address')}</b>, but that address isn’t on the family recipe list.</p>
+           <p>Ask whoever sent you the link to add exactly this address on the site’s <i>Family list</i> page, then reload this page.</p>
+           <p class="hint">Used a different email address before? <a href="/cdn-cgi/access/logout">Sign out</a> and sign in with that one.</p>
+         </div>`
+      : `<h2>Please sign in again</h2>
+         <div class="card panel">
+           <p>You’re signed out. Sign in again with the code we email you.</p>
+           <p><a class="btn btn-primary" href="/?signin=again">Sign in</a></p>
+           <p class="hint">Still stuck? <a href="/cdn-cgi/access/logout">Sign out completely</a>, then open the site again.</p>
+         </div>`;
+    if (document.getElementById('blocked')) return;
+    box.id = 'blocked';
+    document.querySelector('main').appendChild(box);
+    document.title = 'Family recipe book';
+  }
+
   // ---------- start ----------
   (async () => {
     $('grid').innerHTML = '<p>Loading recipes…</p>';
     await api.init();
+    if (state.signingIn) return;
+    if (state.blocked) return showBlocked(state.blocked);
     $('preview-banner').hidden = state.live;
     $('nav-people').hidden = state.live && !state.me?.admin;
     $('who').textContent = state.live ? 'Signed in as ' + (state.me.name || state.me.email) : '';
