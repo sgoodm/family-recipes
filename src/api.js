@@ -1,10 +1,12 @@
 // The website's API, for signed-in family members. Recipes themselves are added and
 // changed through each person's Claude; here people can rate them and leave notes.
 import { accessEmail } from './access.js';
-import { exportAll, listSnapshots, getSnapshot } from './backup.js';
 import { getMember, allRecipes, getRecipe, listMembers, saveMember, removeMember, listBooks, addBook, ratingSummary, rateRecipe, addNote, deleteNote, activity, listMenus, getMenu } from './recipes.js';
 
 const json = (body, status = 200) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
+
+// Backups live in their own module.
+import { exportAll, listSnapshots, getSnapshot } from './backup.js';
 
 // Sign out every Claude this person connected.
 async function disconnectAll(env, email) {
