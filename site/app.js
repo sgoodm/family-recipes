@@ -8,7 +8,7 @@
   const PAGE = 60;
   const LS = 'family-recipes-preview';
 
-  const state = { live: false, me: null, recipes: [], bookList: [], menus: [], book: '', cat: '', shown: PAGE, listY: 0 };
+  const state = { live: false, me: null, recipes: [], bookList: [], menus: [], book: '', cat: '', shown: PAGE, listY: 0, scale: 1, scaleFor: '', cooking: '' };
 
   // ---------- data ----------
   const local = {
@@ -30,8 +30,14 @@
     async init() {
       try { state.me = await getJSON('api/me'); state.live = true; } catch { state.live = false; }
     },
+    cacheKey: () => 'fr-cache:' + (state.me?.email || ''),
+    cached() { try { return JSON.parse(localStorage.getItem(api.cacheKey())); } catch { return null; } },
     async load() {
-      if (state.live) return getJSON('api/recipes');
+      if (state.live) {
+        const list = await getJSON('api/recipes');
+        try { localStorage.setItem(api.cacheKey(), JSON.stringify(list)); } catch {}
+        return list;
+      }
       const list = await getJSON('data/recipes.json'), mine = local.read().ratings;
       for (const r of list) r.rating = mine[r.id] ? { avg: mine[r.id], n: 1, mine: mine[r.id] } : { avg: 0, n: 0, mine: 0 };
       return list;
@@ -154,15 +160,67 @@
     $('more').hidden = list.length <= state.shown;
   }
 
+  // ---------- scaling amounts ----------
+  // Only the number at the start of an amount changes ("1 1/2 cups", "2 (15 oz) cans", "2-3 cloves").
+  // Anything else ("to taste", "a pinch") is left as written.
+  const FR = { '½': 1 / 2, '¼': 1 / 4, '¾': 3 / 4, '⅓': 1 / 3, '⅔': 2 / 3, '⅛': 1 / 8, '⅜': 3 / 8, '⅝': 5 / 8, '⅞': 7 / 8 };
+  const NUM = '(\\d+\\s+\\d+\\/\\d+|\\d+\\/\\d+|\\d*\\s?[½¼¾⅓⅔⅛⅜⅝⅞]|\\d*\\.\\d+|\\d+)';
+  const LEAD = new RegExp('^(\\s*)' + NUM + '(?:(\\s*(?:-|–|to)\\s*)' + NUM + ')?');
+  function parseNum(t) {
+    t = t.trim(); let m;
+    if ((m = t.match(/^(\d+)\s+(\d+)\/(\d+)$/))) return +m[1] + m[2] / m[3];
+    if ((m = t.match(/^(\d+)\/(\d+)$/))) return m[1] / m[2];
+    if ((m = t.match(/^(\d*)\s?([½¼¾⅓⅔⅛⅜⅝⅞])$/))) return (+m[1] || 0) + FR[m[2]];
+    return parseFloat(t);
+  }
+  function fmtNum(x) {
+    if (x >= 10) return String(Math.round(x));
+    const whole = Math.floor(x), rest = x - whole;
+    const opts = [[0, ''], [1 / 8, '⅛'], [1 / 4, '¼'], [1 / 3, '⅓'], [3 / 8, '⅜'], [1 / 2, '½'], [5 / 8, '⅝'], [2 / 3, '⅔'], [3 / 4, '¾'], [7 / 8, '⅞'], [1, '']];
+    const [v, f] = opts.reduce((a, b) => (Math.abs(b[0] - rest) < Math.abs(a[0] - rest) ? b : a));
+    const w = whole + (v === 1 ? 1 : 0);
+    return (w || !f ? String(w) : '') + f || '0';
+  }
+  function scaleAmount(a, k) {
+    if (!a || k === 1) return a;
+    const m = a.match(LEAD);
+    if (!m) return a;
+    const one = fmtNum(parseNum(m[2]) * k);
+    const two = m[4] ? m[3] + fmtNum(parseNum(m[4]) * k) : '';
+    return m[1] + one + two + a.slice(m[0].length);
+  }
+  const scaleServes = (s, k) => (k === 1 ? s : String(s).replace(/\d+(\.\d+)?/g, (n) => fmtNum(n * k)));
+  const SCALES = [[0.5, '½×'], [1, '1×'], [1.5, '1½×'], [2, '2×'], [3, '3×']];
+
+  // ---------- cooking mode: big text, tap to tick things off, screen stays on ----------
+  let wakeLock = null;
+  async function keepAwake(on) {
+    try {
+      if (on && 'wakeLock' in navigator && document.visibilityState === 'visible') wakeLock = await navigator.wakeLock.request('screen');
+      else if (!on && wakeLock) { await wakeLock.release(); wakeLock = null; }
+    } catch { wakeLock = null; }
+    const note = $('awake-note');
+    if (note) note.textContent = on ? (wakeLock ? 'Your screen will stay on while you cook.' : 'This browser can’t keep the screen on, so it may dim as usual.') : '';
+  }
+  document.addEventListener('visibilitychange', () => { if (state.cooking && document.visibilityState === 'visible') keepAwake(true); });
+  const ticksKey = (id) => 'fr-ticks:' + id;
+  const readTicks = (id) => { try { return JSON.parse(sessionStorage.getItem(ticksKey(id))) || []; } catch { return []; } };
+  const saveTicks = (id, t) => { try { sessionStorage.setItem(ticksKey(id), JSON.stringify(t)); } catch {} };
+
   // ---------- one recipe ----------
   function renderRecipe(id) {
     const r = state.recipes.find((x) => x.id === id);
     const v = $('view-recipe');
     if (!r) { v.innerHTML = '<a class="back" href="#">← All recipes</a><p>That recipe isn’t here.</p>'; return; }
+    if (state.scaleFor !== id) { state.scale = 1; state.scaleFor = id; }
+    if (state.cooking && state.cooking !== id) stopCooking();
+    const k = state.scale, cooking = state.cooking === id, ticks = new Set(readTicks(id));
     const ings = r.ingredients.map((i, n) => {
       const g = i.group && i.group !== r.ingredients[n - 1]?.group ? `<li class="grp">${esc(i.group)}</li>` : '';
-      return g + `<li><span class="amt">${esc(i.amount || '')}</span>${esc(i.name)}${i.prep ? `<span class="prep">, ${esc(i.prep)}</span>` : ''}</li>`;
+      const amt = scaleAmount(i.amount || '', k);
+      return g + `<li data-tick="i${n}" class="${ticks.has('i' + n) ? 'done' : ''}"><span class="amt${amt !== (i.amount || '') ? ' scaled' : ''}">${esc(amt)}</span>${esc(i.name)}${i.prep ? `<span class="prep">, ${esc(i.prep)}</span>` : ''}</li>`;
     }).join('');
+    document.body.classList.toggle('cooking', cooking);
     const list = (title, arr) => arr?.length ? `<div class="box"><h4>${title}</h4><ul>${arr.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : '';
     v.innerHTML = `
       <a class="back" href="#">← All recipes</a>
@@ -175,12 +233,21 @@
       <div class="r-facts card">
         ${r.total ? `<div><b>${esc(mins(r.total))}</b>total</div>` : ''}
         ${r.hands ? `<div><b>${esc(mins(r.hands))}</b>hands-on</div>` : ''}
-        ${r.serves ? `<div><b>${esc(r.serves)}</b>serves</div>` : ''}
+        ${r.serves ? `<div><b>${esc(scaleServes(r.serves, k))}</b>serves</div>` : ''}
         ${r.contains.length ? `<div><b>${r.contains.map((t) => (t === 'gluten' ? 'Gluten' : 'Dairy')).join(', ')}</b>contains</div>` : ''}
       </div>
+      <div class="r-tools">
+        <div class="scale" role="group" aria-labelledby="scale-label">
+          <span class="rate-label" id="scale-label">Amounts</span>
+          ${SCALES.map(([x, l]) => `<button type="button" data-scale="${x}" aria-pressed="${x === k}" aria-label="${x === 1 ? 'As written' : l.replace('×', ' times')}">${l}</button>`).join('')}
+        </div>
+        <button type="button" class="btn ${cooking ? '' : 'btn-primary'}" id="cook-toggle">${cooking ? 'Done cooking' : 'Start cooking'}</button>
+      </div>
+      ${k !== 1 ? `<p class="hint scale-note">Amounts are ${esc(SCALES.find((s) => s[0] === k)[1])} the recipe. Cooking times and pan sizes aren’t changed.</p>` : ''}
+      ${cooking ? '<p class="hint cook-note"><span id="awake-note"></span> Tap an ingredient or step to tick it off.</p>' : ''}
       <div class="r-body">
         <div class="card"><h3>Ingredients</h3><ul class="ings">${ings}</ul></div>
-        <div class="card"><h3>Steps</h3><ol class="steps">${r.method.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>
+        <div class="card"><h3>Steps</h3><ol class="steps">${r.method.map((s, n) => `<li data-tick="s${n}" class="${ticks.has('s' + n) ? 'done' : ''}">${esc(s)}</li>`).join('')}</ol>
           ${list('Notes', r.notes)}${list('Gaps in the original', r.gaps)}</div>
       </div>
       </div>
@@ -209,7 +276,15 @@
           <ul class="timeline" id="tl"></ul>
         </div>
       </div>`;
+    if (cooking) keepAwake(true);
     loadActivity(r);
+  }
+
+  function stopCooking() {
+    if (state.cooking) sessionStorage.removeItem(ticksKey(state.cooking));
+    state.cooking = '';
+    document.body.classList.remove('cooking');
+    keepAwake(false);
   }
 
   async function loadActivity(r) {
@@ -240,6 +315,19 @@
   $('view-recipe').addEventListener('click', async (e) => {
     const r = state.recipes.find((x) => '#r-' + x.id === decodeURIComponent(location.hash));
     if (!r) return;
+    const sc = e.target.closest('[data-scale]');
+    if (sc) { state.scale = Number(sc.dataset.scale); return renderRecipe(r.id); }
+    if (e.target.closest('#cook-toggle')) {
+      if (state.cooking === r.id) stopCooking(); else state.cooking = r.id;
+      renderRecipe(r.id);
+      return scrollTo(0, $('view-recipe').querySelector('.r-tools').offsetTop - 70);
+    }
+    const tick = state.cooking === r.id && e.target.closest('[data-tick]');
+    if (tick) {
+      tick.classList.toggle('done');
+      saveTicks(r.id, [...$('view-recipe').querySelectorAll('[data-tick].done')].map((x) => x.dataset.tick));
+      return;
+    }
     const st = e.target.closest('[data-stars]');
     if (st) return setRating(r, Number(st.dataset.stars));
     if (e.target.closest('#rt-clear')) return setRating(r, 0);
@@ -383,6 +471,7 @@
 
   // ---------- routing ----------
   function show(view) {
+    if (view !== 'recipe' && state.cooking) stopCooking();
     for (const v of ['list', 'recipe', 'connect', 'people', 'menus', 'menu']) $('view-' + v).hidden = v !== view;
     $('hero').hidden = view !== 'list';
     document.body.classList.toggle('has-hero', view === 'list');
@@ -414,11 +503,22 @@
     $('preview-banner').hidden = state.live;
     $('nav-people').hidden = state.live && !state.me?.admin;
     $('who').textContent = state.live ? 'Signed in as ' + (state.me.name || state.me.email) : '';
+    // Show the copy saved on this device straight away, then swap in the fresh list.
+    const cached = state.live && api.cached();
+    if (cached?.length) { state.recipes = cached; route(); }
     try {
-      [state.recipes, state.bookList, state.menus] = await Promise.all([api.load(), api.books().catch(() => []), api.menus().catch(() => [])]);
+      const fresh = await Promise.all([api.load(), api.books().catch(() => []), api.menus().catch(() => [])]);
+      [state.recipes, state.bookList, state.menus] = fresh;
       renderMenuLine();
+      if (cached?.length) {
+        $('count-line').textContent = state.recipes.length + ' family recipes, one place to find them';
+        renderBooks();
+        if (!$('view-list').hidden) renderList();
+        return;
+      }
       $('count-line').textContent = state.recipes.length + ' family recipes, one place to find them';
     } catch {
+      if (cached?.length) return; // keep showing the saved copy
       $('grid').innerHTML = '<p class="err">Couldn’t load the recipes. Try reloading.</p>';
       return;
     }
