@@ -27,8 +27,20 @@
 
   const send = (url, method, body) => getJSON(url, { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
   const api = {
+    // Live site: /api/me answers with JSON. Preview (no Worker behind the page): it doesn't.
+    // A refusal from the live site is shown as such, never as the preview.
     async init() {
-      try { state.me = await getJSON('api/me'); state.live = true; } catch { state.live = false; }
+      let r = null;
+      try { r = await fetch('api/me', { redirect: 'manual', cache: 'no-store' }); } catch {}
+      if (r && (r.type === 'opaqueredirect' || r.status === 401 || r.status === 403 || r.status === 302)) {
+        let body = {};
+        try { body = await r.json(); } catch {}
+        state.live = true;
+        state.blocked = { status: r.status === 403 ? 403 : 401, email: body.email || '' };
+        return;
+      }
+      if (r && r.ok && (r.headers.get('content-type') || '').includes('json')) { state.me = await r.json(); state.live = true; return; }
+      state.live = false;
     },
     cacheKey: () => 'fr-cache:' + (state.me?.email || ''),
     cached() { try { return JSON.parse(localStorage.getItem(api.cacheKey())); } catch { return null; } },
@@ -572,10 +584,36 @@
   $('more').addEventListener('click', () => { state.shown += PAGE; renderList(); });
   addEventListener('hashchange', route);
 
+  // ---------- signed in, but not let in ----------
+  function showBlocked({ status, email }) {
+    $('hero').hidden = true;
+    $('preview-banner').hidden = true;
+    $('nav-add').hidden = true;
+    $('nav-people').hidden = true;
+    for (const v of ['list', 'recipe', 'connect', 'people', 'menus', 'menu']) $('view-' + v).hidden = true;
+    const box = document.createElement('section');
+    box.className = 'page';
+    box.innerHTML = status === 403
+      ? `<h2>You’re not on the family list yet</h2>
+         <div class="card panel">
+           <p>You signed in as <b>${esc(email || 'this email address')}</b>, but that address isn’t on the family recipe list.</p>
+           <p>Ask whoever sent you the link to add exactly this address on the site’s <i>Family list</i> page, then reload this page.</p>
+           <p class="hint">Used a different email address before? <a href="/cdn-cgi/access/logout">Sign out</a> and sign in with that one.</p>
+         </div>`
+      : `<h2>Please sign in again</h2>
+         <div class="card panel">
+           <p>Your sign-in has run out. Reload the page to get a new code by email.</p>
+           <p><button class="btn btn-primary" type="button" onclick="location.reload()">Reload</button></p>
+         </div>`;
+    document.querySelector('main').appendChild(box);
+    document.title = 'Family recipe book';
+  }
+
   // ---------- start ----------
   (async () => {
     $('grid').innerHTML = '<p>Loading recipes…</p>';
     await api.init();
+    if (state.blocked) return showBlocked(state.blocked);
     $('preview-banner').hidden = state.live;
     $('nav-people').hidden = state.live && !state.me?.admin;
     $('who').textContent = state.live ? 'Signed in as ' + (state.me.name || state.me.email) : '';
