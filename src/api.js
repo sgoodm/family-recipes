@@ -5,6 +5,9 @@ import { getMember, allRecipes, getRecipe, listMembers, saveMember, removeMember
 
 const json = (body, status = 200) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
 
+// Backups live in their own module.
+import { exportAll, listSnapshots, getSnapshot } from './backup.js';
+
 // Sign out every Claude this person connected.
 async function disconnectAll(env, email) {
   let cursor;
@@ -65,6 +68,17 @@ export async function handleApi(request, env) {
   const nd = path.match(/^\/api\/notes\/(\d+)$/);
   if (nd && m === 'DELETE') {
     try { await deleteNote(env.DB, Number(nd[1]), me); return json({ ok: true }); } catch (e) { return json({ error: e.message }, 400); }
+  }
+
+  // ---- admin: backups ----
+  if (path.startsWith('/api/backups') && m === 'GET') {
+    if (!me.admin) return json({ error: 'Only an admin can download backups' }, 403);
+    const file = (body, day) => new Response(body, { headers: { 'content-type': 'application/json', 'cache-control': 'no-store', 'content-disposition': `attachment; filename="family-recipes-${day}.json"` } });
+    if (path === '/api/backups') return json(await listSnapshots(env));
+    if (path === '/api/backups/now') return file(JSON.stringify(await exportAll(env.DB)), new Date().toISOString().slice(0, 10));
+    const day = path.slice('/api/backups/'.length);
+    const body = await getSnapshot(env, day);
+    return body ? file(body, day) : json({ error: 'No backup for that day' }, 404);
   }
 
   // ---- admin: the family list ----
