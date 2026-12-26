@@ -121,7 +121,7 @@
   function renderBooks() {
     const all = [['', 'All books'], ...books().map((b) => [b, b])];
     const n = (b) => (b ? state.recipes.filter((r) => r.book === b).length : state.recipes.length);
-    $('books').innerHTML = all.map(([v, l]) => `<button role="tab" data-book="${esc(v)}" aria-selected="${state.book === v}">${esc(l)}<small>${n(v)}</small></button>`).join('');
+    $('books').innerHTML = all.map(([v, l]) => `<button type="button" data-book="${esc(v)}" aria-pressed="${state.book === v}">${esc(l)}<small>${n(v)}</small></button>`).join('');
   }
   function renderCats() {
     const inBook = state.recipes.filter((r) => !state.book || r.book === state.book);
@@ -194,7 +194,7 @@
           <div id="rt-list"><p class="hint">Loading…</p></div>
           <div class="rate">
             <span class="rate-label" id="rt-label">Your rating</span>
-            <div class="rate-stars" role="group" aria-labelledby="rt-label">${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-stars="${n}" aria-label="${n} star${n > 1 ? 's' : ''}" aria-pressed="${n <= (r.rating?.mine || 0)}">★</button>`).join('')}</div>
+            <div class="rate-stars" role="group" aria-labelledby="rt-label">${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-stars="${n}" aria-label="${n} star${n > 1 ? 's' : ''}" aria-pressed="${n === (r.rating?.mine || 0)}" class="${n <= (r.rating?.mine || 0) ? 'on' : ''}">★</button>`).join('')}</div>
             <button type="button" class="linkish" id="rt-clear"${r.rating?.mine ? '' : ' hidden'}>Clear</button>
           </div>
         </div>
@@ -305,6 +305,7 @@
         <button class="btn" data-print>Print</button>
         <span class="hint">To change this menu, ask your Claude, like “Add the pumpkin tart to ${esc(m.name)} in the family book.”</span>
       </div>`;
+    arrive(m.name);
   }
 
   // ---------- printing: one page whenever it fits ----------
@@ -387,16 +388,27 @@
     $('hero').hidden = view !== 'list';
     document.body.classList.toggle('has-hero', view === 'list');
   }
+  // After moving to another page, say so: update the tab title and move keyboard and
+  // screen-reader focus to the new page's heading (not on first load, and not for the list).
+  let navigated = false;
+  function arrive(title) {
+    document.title = title ? `${title} · Family recipe book` : 'Family recipe book';
+    if (!navigated) return;
+    const h = document.querySelector('main > section:not([hidden]) h2');
+    if (h && !$('view-list').contains(h)) { h.tabIndex = -1; h.focus({ preventScroll: true }); }
+  }
+  addEventListener('hashchange', () => { navigated = true; }, { capture: true });
+
   function route() {
     renderBooks();
     const h = decodeURIComponent(location.hash.slice(1));
     if (!$('view-list').hidden && h) state.listY = scrollY;
-    if (h.startsWith('r-')) { show('recipe'); renderRecipe(h.slice(2)); scrollTo(0, 0); }
+    if (h.startsWith('r-')) { show('recipe'); renderRecipe(h.slice(2)); scrollTo(0, 0); arrive(state.recipes.find((x) => x.id === h.slice(2))?.name); }
     else if (h.startsWith('m-')) { show('menu'); renderMenu(h.slice(2)); scrollTo(0, 0); }
-    else if (h === 'menus') { show('menus'); renderMenus(); scrollTo(0, 0); }
-    else if (h === 'connect') { show('connect'); renderConnect(); scrollTo(0, 0); }
-    else if (h === 'people') { show('people'); renderPeople(); scrollTo(0, 0); }
-    else { show('list'); renderList(); requestAnimationFrame(() => scrollTo(0, state.listY)); }
+    else if (h === 'menus') { show('menus'); renderMenus(); scrollTo(0, 0); arrive('Menus'); }
+    else if (h === 'connect') { show('connect'); renderConnect(); scrollTo(0, 0); arrive('Add recipes with Claude'); }
+    else if (h === 'people') { show('people'); renderPeople(); scrollTo(0, 0); arrive('Family list'); }
+    else { show('list'); renderList(); requestAnimationFrame(() => scrollTo(0, state.listY)); arrive(''); }
   }
 
   // ---------- events ----------

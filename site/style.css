@@ -161,7 +161,7 @@ label.f { display: flex; flex-direction: column; gap: 4px; font-size: .875rem; f
   border: 1px solid rgba(216,220,219,.45); background: transparent; color: var(--cream); cursor: pointer;
 }
 .books button:hover { border-color: var(--gold-light); }
-.books button[aria-selected="true"] { background: var(--gold); border-color: var(--gold); color: #00231b; }
+.books button[aria-pressed="true"] { background: var(--gold); border-color: var(--gold); color: #00231b; }
 .books small { font-weight: 700; opacity: .75; margin-left: 6px; }
 
 /* ---------- main ---------- */
@@ -300,7 +300,7 @@ body.has-hero .bar { border-bottom-color: transparent; }
 .rate-label { font-family: var(--font-ui); font-weight: 700; font-size: .875rem; }
 .rate-stars { display: flex; }
 .rate-stars button { background: none; border: 0; padding: 4px 3px; font-size: 1.75rem; line-height: 1; color: var(--border); cursor: pointer; min-width: 40px; min-height: 40px; }
-.rate-stars button[aria-pressed="true"] { color: var(--gold); }
+.rate-stars button.on { color: var(--gold); }
 .rate-stars:hover button { color: var(--gold); }
 .rate-stars button:hover ~ button { color: var(--border); }
 .rate-stars button:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; border-radius: var(--radius); }
@@ -369,3 +369,9 @@ body.printing .m-days.one { grid-template-columns: 1fr; }
 body.printing .m-day { border-top: 1px solid #bbb; padding-top: 8px; break-inside: avoid; }
 body.printing .m-items li { padding: 4px 0; }
 body.printing a { color: #000; text-decoration: none; }
+
+/* Headings that receive focus after moving to a page need no focus ring for mouse users. */
+h2[tabindex="-1"]:focus { outline: none; }
+h2[tabindex="-1"]:focus-visible { outline: 2px solid var(--ring); outline-offset: 4px; border-radius: 4px; }
+/* Counts on the selected book or category pill keep full contrast. */
+.books button[aria-pressed="true"] small, .chips button[aria-pressed="true"] small { opacity: 1; }

@@ -24,14 +24,14 @@
   </div>
 </header>
 
-<section class="hero" id="hero">
+<section class="hero" id="hero" aria-label="Find a recipe">
   <div class="wrap">
     <h1 id="count-line">Every recipe the family cooks, in one place</h1>
     <label class="search">
       <span class="sr">Search recipes</span>
       <input id="q" type="search" placeholder="Search recipes or ingredients" autocomplete="off" enterkeyhint="search">
     </label>
-    <div class="books scroller" id="books" role="tablist" aria-label="Books"></div>
+    <div class="books scroller" id="books" role="group" aria-label="Books"></div>
     <nav class="menu-line scroller" id="menu-line" aria-label="Menus"></nav>
   </div>
 </section>
@@ -57,6 +57,7 @@
         </select>
       </div>
     </div>
+    <h2 class="sr">Recipes</h2>
     <p class="result-line" id="result-line" aria-live="polite"></p>
     <div class="grid" id="grid"></div>
     <div class="more"><button class="btn" id="more" hidden>Show more recipes</button></div>
