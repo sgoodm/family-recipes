@@ -1,6 +1,7 @@
 // The website's API, for signed-in family members. Recipes themselves are added and
 // changed through each person's Claude; here people can rate them and leave notes.
 import { accessEmail } from './access.js';
+import { exportAll, listSnapshots, getSnapshot } from './backup.js';
 import { getMember, allRecipes, getRecipe, listMembers, saveMember, removeMember, listBooks, addBook, ratingSummary, rateRecipe, addNote, deleteNote, activity, listMenus, getMenu } from './recipes.js';
 
 const json = (body, status = 200) => Response.json(body, { status, headers: { 'cache-control': 'no-store' } });
@@ -65,6 +66,17 @@ export async function handleApi(request, env) {
   const nd = path.match(/^\/api\/notes\/(\d+)$/);
   if (nd && m === 'DELETE') {
     try { await deleteNote(env.DB, Number(nd[1]), me); return json({ ok: true }); } catch (e) { return json({ error: e.message }, 400); }
+  }
+
+  // ---- admin: backups ----
+  if (path.startsWith('/api/backups') && m === 'GET') {
+    if (!me.admin) return json({ error: 'Only an admin can download backups' }, 403);
+    const file = (body, day) => new Response(body, { headers: { 'content-type': 'application/json', 'cache-control': 'no-store', 'content-disposition': `attachment; filename="family-recipes-${day}.json"` } });
+    if (path === '/api/backups') return json(await listSnapshots(env));
+    if (path === '/api/backups/now') return file(JSON.stringify(await exportAll(env.DB)), new Date().toISOString().slice(0, 10));
+    const day = path.slice('/api/backups/'.length);
+    const body = await getSnapshot(env, day);
+    return body ? file(body, day) : json({ error: 'No backup for that day' }, 404);
   }
 
   // ---- admin: the family list ----

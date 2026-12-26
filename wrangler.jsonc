@@ -24,6 +24,8 @@
   "d1_databases": [
     { "binding": "DB", "database_name": "family-recipes", "database_id": "7af9064a-0198-4ddc-ba9e-d7357198c744" }
   ],
+  // A full backup of the database every day at 08:00 UTC, kept 35 days (see src/backup.js).
+  "triggers": { "crons": ["0 8 * * *"] },
   "kv_namespaces": [
     // Sign-in records for connected Claudes. Tokens are stored only as hashes.
     { "binding": "OAUTH_KV", "id": "6cf82758cee944e6bf3737a8629fa274" }

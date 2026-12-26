@@ -354,15 +354,45 @@
       <td data-l="Name">${esc(p.name)}${p.admin ? ' <span class="pill">Admin</span>' : ''}</td><td data-l="Email">${esc(p.email)}</td>
       <td data-l="Household">${esc(p.household)}</td><td data-l="Book">${esc(p.book)}</td>
       <td data-l="Claudes" class="num">${p.active ? esc(p.claudes ?? 0) : ''}</td>
-      <td data-l="">${p.active ? `<button class="btn btn-danger btn-sm" data-remove="${esc(p.email)}">Remove</button>` : '<span class="hint">Removed</span>'}</td></tr>`).join('')
+      <td data-l="">${p.active ? `<span class="row-actions"><button class="btn btn-outline btn-sm" data-invite="${esc(p.email)}" data-name="${esc(p.name)}">Invite</button><button class="btn btn-danger btn-sm" data-remove="${esc(p.email)}">Remove</button></span>` : '<span class="hint">Removed</span>'}</td></tr>`).join('')
       || '<tr><td colspan="6" class="hint">Nobody yet. Admins named in the site settings can always sign in.</td></tr>';
   }
+  // The site doesn't send email itself; this gives the admin a message to send from their own email or phone.
+  function showInvite(email, name) {
+    const first = (name || '').split(' ')[0] || 'there';
+    const site = siteUrl();
+    const text = `Hi ${first},\n\nYou're on our family recipe book: ${site}\n\nOpen it and enter this email address (${email}). It emails you a code; type that in and you're in. After that you'll only need a new code now and then.\n\nIf you use Claude, it can save and find recipes for you too. The steps are on the site under "Add with Claude": ${site}/#connect`;
+    $('invite-h').textContent = `Send ${name || email} this`;
+    $('invite-text').value = text;
+    $('invite-mail').href = `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent('Our family recipe book')}&body=${encodeURIComponent(text)}`;
+    $('invite').hidden = false;
+    $('invite').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+  $('invite-copy').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText($('invite-text').value); $('invite-copy').textContent = 'Copied'; }
+    catch { $('invite-text').select(); $('invite-copy').textContent = 'Press Ctrl+C or ⌘C'; }
+    setTimeout(() => ($('invite-copy').textContent = 'Copy message'), 2500);
+  });
+  $('invite-close').addEventListener('click', () => { $('invite').hidden = true; });
+
+  async function renderBackups() {
+    if (!state.live) { $('bk-list').innerHTML = '<li class="hint">Backups appear here on the real site.</li>'; return; }
+    try {
+      const list = await getJSON('api/backups');
+      $('bk-list').innerHTML = list.slice(0, 10).map((b) => `<li><a href="api/backups/${esc(b.day)}" download>${esc(new Date(b.day + 'T12:00:00Z').toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }))}</a> <span class="hint">${(b.bytes / 1048576).toFixed(1)} MB</span></li>`).join('')
+        + (list.length > 10 ? `<li class="hint">and ${list.length - 10} older copies</li>` : '')
+        || '<li class="hint">The first daily copy is made tomorrow morning. “Download everything now” works any time.</li>';
+    } catch (e) { $('bk-list').innerHTML = `<li class="err">${esc(e.message)}</li>`; }
+  }
+
   $('p-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     $('p-err').textContent = '';
     try {
-      await api.addPerson({ email: $('p-email').value.trim().toLowerCase(), name: $('p-name').value.trim(), household: $('p-household').value.trim(), book: $('p-book').value.trim(), admin: $('p-admin').checked });
+      const person = { email: $('p-email').value.trim().toLowerCase(), name: $('p-name').value.trim(), household: $('p-household').value.trim(), book: $('p-book').value.trim(), admin: $('p-admin').checked };
+      await api.addPerson(person);
       $('p-form').reset();
+      showInvite(person.email, person.name);
       renderPeople();
     } catch (err) { $('p-err').textContent = err.message; }
   });
@@ -374,6 +404,8 @@
     catch (err) { $('b-err').textContent = err.message; }
   });
   $('p-rows').addEventListener('click', async (e) => {
+    const inv = e.target.closest('[data-invite]');
+    if (inv) return showInvite(inv.dataset.invite, inv.dataset.name);
     const b = e.target.closest('[data-remove]');
     if (!b) return;
     if (b.dataset.confirm !== '1') { b.dataset.confirm = '1'; b.textContent = 'Press again to remove'; return; }
@@ -395,7 +427,7 @@
     else if (h.startsWith('m-')) { show('menu'); renderMenu(h.slice(2)); scrollTo(0, 0); }
     else if (h === 'menus') { show('menus'); renderMenus(); scrollTo(0, 0); }
     else if (h === 'connect') { show('connect'); renderConnect(); scrollTo(0, 0); }
-    else if (h === 'people') { show('people'); renderPeople(); scrollTo(0, 0); }
+    else if (h === 'people') { show('people'); renderPeople(); renderBackups(); scrollTo(0, 0); }
     else { show('list'); renderList(); requestAnimationFrame(() => scrollTo(0, state.listY)); }
   }
 

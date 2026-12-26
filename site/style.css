@@ -369,3 +369,12 @@ body.printing .m-days.one { grid-template-columns: 1fr; }
 body.printing .m-day { border-top: 1px solid #bbb; padding-top: 8px; break-inside: avoid; }
 body.printing .m-items li { padding: 4px 0; }
 body.printing a { color: #000; text-decoration: none; }
+
+/* ---------- invites and backups ---------- */
+.invite { background: var(--muted); border-radius: var(--radius-card); padding: 14px 16px; margin: 4px 0 16px; }
+.invite h4 { margin: 0 0 8px; }
+.invite textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: .9375rem; color: var(--foreground); background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 10px 12px; resize: vertical; }
+.row-actions { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+.backups { list-style: none; margin: 14px 0 0; padding: 0; }
+.backups li { padding: 6px 0; border-bottom: 1px solid var(--border); }
+.backups li:last-child { border-bottom: 0; }
