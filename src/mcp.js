@@ -4,7 +4,7 @@
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js';
 import { z } from 'zod';
-import { getMember, searchRecipes, getRecipe, catalogue, listBooks, similarNames, addRecipe, updateRecipe, ratingSummary, rateRecipe, addNote, activity, listMenus, getMenu, saveMenu, deleteMenu } from './recipes.js';
+import { getMember, searchRecipes, getRecipe, catalogue, listBooks, similarNames, addRecipe, updateRecipe, ratingSummary, rateRecipe, addNote, activity, recentActivity, listMenus, getMenu, saveMenu, deleteMenu } from './recipes.js';
 
 const INSTRUCTIONS = `This is a private family recipe book shared by several households. Use it whenever the person asks about family recipes, wants ideas for meals, or wants to save a recipe for the family.
 
@@ -104,14 +104,33 @@ function buildServer(env, member) {
       without: z.array(z.enum(['gluten', 'dairy'])).optional().describe('Leave out recipes that contain these.'),
       max_minutes: z.number().optional().describe('Only recipes whose total time is known and at most this.'),
       limit: z.number().optional().describe('Default 25, at most 100.'),
+      min_stars: z.number().min(1).max(5).optional().describe('Only recipes the family rates this well on average, like 4.'),
+      untested: z.boolean().optional().describe('Only recipes nobody has rated yet.'),
+      sort: z.enum(['best_match', 'best_rated', 'newest']).optional().describe('Default best_match.'),
     },
     annotations: { readOnlyHint: true },
   }, async (a) => {
-    const [{ total, recipes }, ratings] = await Promise.all([
-      searchRecipes(db, { query: a.query, book: a.book, category: a.category, without: a.without || [], maxMinutes: a.max_minutes, limit: a.limit || 25 }),
-      ratingSummary(db, member.email)]);
+    const ratings = await ratingSummary(db, member.email);
+    const { total, recipes } = await searchRecipes(db, { query: a.query, book: a.book, category: a.category, without: a.without || [], maxMinutes: a.max_minutes, limit: a.limit || 25,
+      ratings, minStars: a.min_stars, untested: a.untested, sort: a.sort });
     if (!total) return ok('No recipes match. Try fewer or different words, or list_books_and_categories to see what is there.');
     return ok(`${total} match${total === 1 ? '' : 'es'}${total > recipes.length ? `, showing ${recipes.length}` : ''}:\n` + recipes.map((r) => line(r, ratings.get(r.id))).join('\n'));
+  });
+
+  server.registerTool('whats_new', {
+    title: "What's new in the family book",
+    description: 'The latest things the family did, newest first: recipes added or changed (with the reason), notes, ratings and menus. Use when the person asks what is new, what others have been cooking, or for fresh ideas.',
+    inputSchema: { days: z.number().optional().describe('How far back, default 30.'), limit: z.number().optional().describe('Default 20, at most 100.') },
+    annotations: { readOnlyHint: true },
+  }, async (a) => {
+    const list = await recentActivity(db, { days: a.days || 30, limit: a.limit || 20 });
+    if (!list.length) return ok(`Nothing new in the last ${a.days || 30} days.`);
+    const what = (x) => ({
+      added: `added ${x.title} [id: ${x.id}]`, changed: `changed ${x.title} [id: ${x.id}]${x.text ? ` (${x.text})` : ''}`,
+      note: `left a note on ${x.title} [id: ${x.id}]: ${x.text}`, rating: `rated ${x.title} [id: ${x.id}] ${x.stars} of 5`,
+      menu: `updated the menu ${x.title} [menu id: ${x.id}]`,
+    }[x.type]);
+    return ok(list.map((x) => `- ${x.at.slice(0, 10)} ${x.name} ${what(x)}`).join('\n'));
   });
 
   server.registerTool('get_recipe', {

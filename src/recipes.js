@@ -42,7 +42,8 @@ export async function getRecipe(db, id) {
   return row ? toRecipe(row) : null;
 }
 
-export async function searchRecipes(db, { query = '', book = '', category = '', without = [], maxMinutes = 0, limit = 25 } = {}) {
+// `ratings` (from ratingSummary) is needed only for the rating filters and the best-rated sort.
+export async function searchRecipes(db, { query = '', book = '', category = '', without = [], maxMinutes = 0, limit = 25, ratings = null, minStars = 0, untested = false, sort = '' } = {}) {
   const terms = String(query).toLowerCase().split(/\s+/).filter(Boolean);
   const all = await allRecipes(db);
   const hits = all.filter((r) => {
@@ -50,12 +51,17 @@ export async function searchRecipes(db, { query = '', book = '', category = '', 
     if (category && r.category.toLowerCase() !== category.toLowerCase()) return false;
     if (without.some((t) => (r.contains || []).includes(t))) return false;
     if (maxMinutes && !(Number(r.total) && Number(r.total) <= maxMinutes)) return false;
+    const q = ratings?.get(r.id);
+    if (untested && q?.n) return false;
+    if (minStars && !(q?.n && q.avg >= minStars)) return false;
     const hay = [r.name, r.source, r.category, ...(r.ingredients || []).map((i) => i.name), ...(r.notes || [])].join(' ').toLowerCase();
     return terms.every((t) => hay.includes(t));
   });
   // Name matches first.
   const score = (r) => terms.filter((t) => r.name.toLowerCase().includes(t)).length;
   hits.sort((a, b) => score(b) - score(a));
+  if (sort === 'best_rated') hits.sort((a, b) => (ratings?.get(b.id)?.avg || 0) - (ratings?.get(a.id)?.avg || 0) || (ratings?.get(b.id)?.n || 0) - (ratings?.get(a.id)?.n || 0));
+  if (sort === 'newest') hits.sort((a, b) => String(b.added || '').localeCompare(String(a.added || '')));
   return { total: hits.length, recipes: hits.slice(0, Math.min(Math.max(limit, 1), 100)) };
 }
 
@@ -311,4 +317,27 @@ export async function saveMenu(db, input, member) {
 
 export async function deleteMenu(db, id) {
   await db.prepare("UPDATE menus SET deleted = 1, updated_at = datetime('now') WHERE id = ?").bind(id).run();
+}
+
+// ---------- what's new ----------
+
+// The latest things the family did: recipes added or changed, notes, ratings and menus, newest first.
+export async function recentActivity(db, { days = 60, limit = 20 } = {}) {
+  const who = await names(db);
+  const since = `-${Math.min(Math.max(Number(days) || 60, 1), 365)} days`;
+  const { results } = await db.prepare(`
+      SELECT * FROM (
+        SELECT c.kind AS type, c.recipe_id AS id, r.name AS title, c.email, c.at, c.reason AS text, NULL AS stars
+          FROM changes c JOIN recipes r ON r.id = c.recipe_id AND r.deleted = 0 WHERE c.at >= datetime('now', ?1)
+        UNION ALL
+        SELECT 'note', n.recipe_id, r.name, n.email, n.created_at, n.text, NULL
+          FROM notes n JOIN recipes r ON r.id = n.recipe_id AND r.deleted = 0 WHERE n.deleted = 0 AND n.created_at >= datetime('now', ?1)
+        UNION ALL
+        SELECT 'rating', g.recipe_id, r.name, g.email, g.updated_at, NULL, g.stars
+          FROM ratings g JOIN recipes r ON r.id = g.recipe_id AND r.deleted = 0 WHERE g.updated_at >= datetime('now', ?1)
+        UNION ALL
+        SELECT 'menu', m.id, m.name, m.updated_by, m.updated_at, NULL, NULL
+          FROM menus m WHERE m.deleted = 0 AND m.updated_at >= datetime('now', ?1)
+      ) ORDER BY at DESC LIMIT ?2`).bind(since, Math.min(Math.max(Number(limit) || 20, 1), 100)).all();
+  return results.map((x) => ({ type: x.type, id: x.id, title: x.title, name: who(x.email), at: x.at, text: x.text || '', stars: x.stars || 0 }));
 }
